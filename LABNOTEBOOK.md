@@ -337,6 +337,19 @@ oarfish 0.13's truncation model (`--model-truncation`) has the same structure as
 
 Score weights are the missing ingredient: ONT direct cDNA alone now matches or beats oarfish's truncation model, and the joint fit improves on SIRV E2 (0.131 → 0.114, below oarfish's 0.118) and in abundance (SD of log ratio SIRV-4 1.60 → 1.56, SIRV E2 1.15 → 1.07); the uniform component and keeping all secondary alignments add nothing; PCR-cDNA barely changes (0.122 → 0.117 sequins). Default chosen: AS ≥ 0.95 × best, D = 5 (`SCORE_FRAC`, `SCORE_D`). On SIRV-4 direct cDNA alone (0.135) is better than the joint fit (0.143). The single-cell and atlas pipelines collapse molecules from best-score ties (kinnex_parse/molecules.py); carrying the AS gap into their molecule files is the next step to use the weights there.
 
+### 2026-11-28 Score weights in the single-cell and atlas pipelines; Allen SMART-seq v4 neurons for the mouse-brain atlas
+
+Molecule collapse (`analyses/kinnex_parse/molecules.py`) now keeps alignments with AS ≥ 0.95 × best and stores each alignment's AS gap; `joli.rad.libraries_from_molecules` adds the gap bin as an EC feature and the weight exp(−gap/5), as on SG-NEx. Gains are relative to LR_design_ct0.5 on the same (score-weighted or tie-only) molecules, held-out gain per molecule at LR training fractions 0.05 / 0.25 / 0.9:
+
+| IGVF cortex, joint_dgene_ct0.5 | all | within gene |
+|---|---|---|
+| best-score ties | 0.036 / 0.015 / 0.012 | 0.026 / 0.008 / 0.006 |
+| score weights | 0.043 / 0.016 / 0.011 | 0.031 / 0.010 / 0.006 |
+
+The short-read gain over long reads alone is unchanged by the weights. Mouse-brain atlas against the Joglekar truth (SR weight 0.3, deconvolved composition): consensus Δψ Pearson 0.668 → 0.646, sign agreement 0.805 → 0.800, common-gene TV 0.148 → 0.148 (joint units 0.596 → 0.611 Δψ). The weights do not help here: the bulk PacBio reads are accurate and few alignments fall below the best score. SCOTCH pending.
+
+Allen SMART-seq v4 neurons (Yao et al. 2021, whole cortex + hippocampus, one SRA run per cell). The SRA run records carry the submitted FASTQ names, which match the last column of the GEO cell metadata (GSE185862), mapping 67,186 of 73,888 runs to annotated cells (`analyses/mouse_brain/allen_srr_map.py`). The Tabula Muris Senis cortex and hippocampus neurons (50 and 16 cells, little Slc17a7) are replaced by Allen VISp (→ cortex, matching the visual-cortex truth) and HIP neurons, 300 glutamatergic and 300 GABAergic cells each (`allen_groups.py`). Both are short-read units of the region's neuron base unit, so the truth's neuron class is unchanged, and separate components in the composition deconvolution (`composition.py` treats `Allen_*` groups as components). Glia stay from Tabula Muris Senis.
+
 ### 2026-11-26 Same-cell replication: SCOTCH human PBMC (Parse WT Mini v2 + ONT)
 
 SCOTCH (Xu et al., Nat Commun 2026; SRA PRJNA1105904): Parse WT Mini v2 Illumina and ONT reads of the same sublibraries. Only Sample8 is usable: Sample7's Illumina reads carry no barcodes (no barcode read, none in the names). The public reads were demultiplexed by split-pipe (names carry wells, primer, barcodes and UMI); the ONT barcode end is trimmed, so ONT cells come from the names and reads are oriented by the TSO (`analyses/scotch_pbmc/ont_from_headers.py`; 78% of reads usable). Illumina: synthetic barcode reads (bc1 + bc2 + bc3 + UMI) from the names and salmon/alevin-fry with a custom geometry (`prepare.py`, `sr_align.sh`); 9,557 cells; CellTypist Immune_All_Low: 5 types with ≥ 100 cells (classical monocytes 3,180, naive B 1,008, Tcm/naive helper T 308, CD16+ NK 153, memory B 144). ONT: 5.28M molecules in cells, median 726 gene-unique molecules per cell. One ONT download failed its checksum and was replaced. Same held-out design and rescoring as IGVF.

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Short-read fragment alignments for one mouse-brain pseudobulk group (row SLURM_ARRAY_TASK_ID of groups.tsv,
-# 1-based): primary read pairs of each cell's Tabula Muris Senis BAM (name-collated) to node-local fastq.gz,
+# 1-based): primary read pairs of each cell's Tabula Muris Senis BAM (name-collated) to node-local fastq.gz
+# (a directory in cells.tsv instead holds the cell's paired FASTQs, as for Allen SRA runs, which are linked),
 # then salmon --writeMappings to the spliceu index, streamed through sam_fragments.awk (one line per
 # fragment alignment: fragment, @SQ index, start, length, AS of both mates).
 #
@@ -27,6 +28,10 @@ awk -F'\t' -v g="$group" '$1==g {print $2"\t"$3}' $SR/cells.tsv > $O/cells.txt
 # unreadable BAMs (some Tabula Muris Senis files have no valid header) are skipped and counted
 skipped=0
 while IFS=$'\t' read -r cell bam; do
+  if [ -d "$bam" ]; then   # a directory of <cell>_1.fastq.gz / <cell>_2.fastq.gz (Allen SRA runs)
+    ln -s "$bam/${cell}_1.fastq.gz" $TMP/${cell}_R1.fq.gz; ln -s "$bam/${cell}_2.fastq.gz" $TMP/${cell}_R2.fq.gz
+    continue
+  fi
   if ! $SAMTOOLS quickcheck "$bam" 2>/dev/null; then skipped=$((skipped + 1)); continue; fi
   $SAMTOOLS collate -u -O -T $TMP/col $bam \
     | $SAMTOOLS fastq -F 0x900 -1 $TMP/${cell}_R1.fq.gz -2 $TMP/${cell}_R2.fq.gz -0 /dev/null -s /dev/null -n - 2>/dev/null
