@@ -352,6 +352,15 @@ With score weights the short-read gain over long reads alone is unchanged on IGV
 
 Allen SMART-seq v4 neurons (Yao et al. 2021, whole cortex + hippocampus, one SRA run per cell). The SRA run records carry the submitted FASTQ names, which match the last column of the GEO cell metadata (GSE185862), mapping 67,186 of 73,888 runs to annotated cells (`analyses/mouse_brain/allen_srr_map.py`). The Tabula Muris Senis cortex and hippocampus neurons (50 and 16 cells, little Slc17a7) are replaced by Allen VISp (→ cortex, matching the visual-cortex truth) and HIP neurons, 300 glutamatergic and 300 GABAergic cells each (`allen_groups.py`). Both are short-read units of the region's neuron base unit, so the truth's neuron class is unchanged, and separate components in the composition deconvolution (`composition.py` treats `Allen_*` groups as components). Glia stay from Tabula Muris Senis.
 
+Result (score-weighted long reads, SR weight 0.3; reference is the Tabula Muris Senis-neuron fit on the same long reads). Deconvolved neuron share of bulk molecules: cortex 0.917 → 0.886 (glutamatergic 0.800, GABAergic 0.086), hippocampus 0.677 → 0.904 (0.865, 0.039; the hippocampus microglia share drops from 0.157 to 0.032).
+
+| | consensus Δψ r | sign agreement | common-gene TV | neuron Δψ r, cortex / hippocampus (joint; consensus) |
+|---|---|---|---|---|
+| Tabula Muris Senis neurons | 0.646 | 0.800 | 0.148 | 0.532 / 0.491; 0.655 / 0.623 |
+| Allen neurons | 0.674 | 0.847 | 0.145 | 0.709 / 0.601; 0.725 / 0.669 |
+
+Differential isoform usage of neurons improves most (cortex joint 0.53 → 0.71), and the other classes improve with it, through a better composition and a better neuron unit to contrast against. Neuron gene TV barely changes (cortex consensus 0.163 → 0.171, hippocampus joint 0.153 → 0.136), and in cortex stays above the bulk long reads alone (0.159), which are about 89% neuron. Hippocampus Allen groups come from only 3 (GABAergic) and 9 (glutamatergic) donors.
+
 ### 2026-11-26 Same-cell replication: SCOTCH human PBMC (Parse WT Mini v2 + ONT)
 
 SCOTCH (Xu et al., Nat Commun 2026; SRA PRJNA1105904): Parse WT Mini v2 Illumina and ONT reads of the same sublibraries. Only Sample8 is usable: Sample7's Illumina reads carry no barcodes (no barcode read, none in the names). The public reads were demultiplexed by split-pipe (names carry wells, primer, barcodes and UMI); the ONT barcode end is trimmed, so ONT cells come from the names and reads are oriented by the TSO (`analyses/scotch_pbmc/ont_from_headers.py`; 78% of reads usable). Illumina: synthetic barcode reads (bc1 + bc2 + bc3 + UMI) from the names and salmon/alevin-fry with a custom geometry (`prepare.py`, `sr_align.sh`); 9,557 cells; CellTypist Immune_All_Low: 5 types with ≥ 100 cells (classical monocytes 3,180, naive B 1,008, Tcm/naive helper T 308, CD16+ NK 153, memory B 144). ONT: 5.28M molecules in cells, median 726 gene-unique molecules per cell. One ONT download failed its checksum and was replaced. Same held-out design and rescoring as IGVF.
