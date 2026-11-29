@@ -1,6 +1,8 @@
 """
-Mouse-brain pilot fits: Tabula Muris Senis Smart-seq2 pseudobulks (region x cell class x age) and ENCODE
-bulk PacBio (cortex, hippocampus), from build_libraries.py.
+Mouse-brain pilot fits: short-read pseudobulks (region x cell class x age) and ENCODE bulk PacBio (cortex,
+hippocampus), from build_libraries.py. Default short-read groups (allen_groups.py): Allen SMART-seq v4 glutamatergic
+and GABAergic neurons for cortex and hippocampus (age slot "Allen_Glut" / "Allen_GABA", short-read units of the
+neuron base unit), Tabula Muris Senis Smart-seq2 glia and striatum / cerebellum neurons (make_groups.py).
 
 Short reads alone are never fitted at isoform level (they do not identify isoform abundances). Per SR group,
 sr_genes.tsv.gz gives gene-level molar profiles from reads in ECs whose targets are all spliced isoforms of
@@ -110,7 +112,9 @@ def scaled(lib, w):
 def library_compositions(z, srg, groups, sr_keys, base_units, lr_tissue, keys):
     """
     {library: {base unit: weight}} by gene-level deconvolution of each bulk library: reads in its ECs whose targets
-    are all spliced isoforms of one gene, against the mean SR gene profile of each class of its tissue (srg columns).
+    are all spliced isoforms of one gene, against the SR gene profiles of its tissue's classes (srg columns): the mean
+    over a class's groups, except Allen groups (age "Allen_*"), each a component of its own; components are summed
+    per class (as composition.py).
     """
     gene = np.where(z["unspliced"], -1, z["genes"])
     sp = gene >= 0
@@ -118,12 +122,20 @@ def library_compositions(z, srg, groups, sr_keys, base_units, lr_tissue, keys):
     out = {}
     for a in keys:
         units = [u for u in base_units if u[0] == lr_tissue[a]]
-        ref = np.stack([srg[[g for g in sr_keys if (groups.loc[g, "region"], groups.loc[g, "cell_class"]) == u]].mean(axis=1)
-                        .to_numpy() for u in units])
+        comps, unit_of = [], []
+        for k, u in enumerate(units):
+            gs = [g for g in sr_keys if (groups.loc[g, "region"], groups.loc[g, "cell_class"]) == u]
+            allen = [g for g in gs if str(groups.loc[g, "age"]).startswith("Allen_")]
+            rest = [g for g in gs if g not in allen]
+            for c in [[g] for g in allen] + ([rest] if rest else []):
+                comps.append(srg[c].mean(axis=1).to_numpy())
+                unit_of.append(k)
+        ref = np.stack(comps)
         ecs = z["lr"][a].tcc.ec_transcripts
         y = single_gene_counts(ecs.ptr, ecs.values, z["lr"][a].tcc.ec_counts, gene, int(gene.max()) + 1)[first.index]
         keep = ref.sum(axis=0) > 0
-        w, _ = mixture_weights(y[keep], ref[:, keep])
+        wc, _ = mixture_weights(y[keep], ref[:, keep])
+        w = np.bincount(unit_of, weights=wc, minlength=len(units))
         out[a] = dict(zip(units, w))
         print(f"composition {a} ({lr_tissue[a]}): " + ", ".join(f"{u[1]} {v:.3f}" for u, v in zip(units, w)), flush=True)
     return out

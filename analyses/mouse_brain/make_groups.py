@@ -8,7 +8,8 @@ macrophage), endothelial, pericyte, oligodendrocyte, OPC, astrocyte (astrocyte, 
 neuron (neuron, interneuron, medium spiny neuron); other labels are left out. Groups need at least
 MIN_CELLS cells; at most MAX_CELLS are sampled (fixed seed).
 
-Writes <out_dir>/groups.tsv (one row per group) and cells.tsv (group, cell, BAM).
+Writes <out_dir>/groups.tsv (one row per group) and cells.tsv (group, cell, BAM). The default atlas groups replace
+the cortex and hippocampus neurons with Allen SMART-seq v4 neurons (allen_groups.py, from this output).
 
 Run: python analyses/mouse_brain/make_groups.py <tms_bams.tsv.gz> <out_dir>
     tms_bams.tsv.gz: one row per BAM with clean_cell_id, bam, tissue, subtissue, age, cell_ontology_class
