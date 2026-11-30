@@ -361,6 +361,18 @@ Result (score-weighted long reads, SR weight 0.3; reference is the Tabula Muris 
 
 Differential isoform usage of neurons improves most (cortex joint 0.53 → 0.71), and the other classes improve with it, through a better composition and a better neuron unit to contrast against. Neuron gene TV barely changes (cortex consensus 0.163 → 0.171, hippocampus joint 0.153 → 0.136), and in cortex stays above the bulk long reads alone (0.159), which are about 89% neuron. Hippocampus Allen groups come from only 3 (GABAergic) and 9 (glutamatergic) donors.
 
+Allen groups are now the mouse-brain default. SR weight grid with them (all bulk, score-weighted long reads, composition fixed from the weight-0.3 deconvolution), joint consensus, median over region × class:
+
+| SR weight | 0.01 | 0.03 | 0.1 | 0.3 | 1 |
+|---|---|---|---|---|---|
+| Δψ r, M1 | 0.747 | 0.752 | 0.761 | 0.766 | **0.778** |
+| Δψ r, M2 | 0.679 | 0.672 | 0.675 | **0.699** | 0.694 |
+| Δψ r, pooled truth | 0.642 | 0.661 | 0.664 | 0.674 | **0.676** |
+| sign agreement, pooled | 0.806 | 0.823 | 0.833 | 0.847 | **0.880** |
+| common-gene TV | **0.134** | 0.140 | 0.143 | 0.145 | 0.145 |
+
+As with the Tabula Muris Senis neurons, choosing on M1 picks weight 1, which is within 0.005 of the best on M2. Differential usage rises with the SR weight up to 0.3–1, while absolute TV favours low weights (0.134 at 0.01): SR carries the cell-type differences, and the bulk long reads carry absolute isoform fractions that are closer to the truth's platform. Weights 0.3 and 1 are equivalent on Δψ; weight 1 has higher sign agreement (0.88 vs 0.85). The default stays 0.3.
+
 ### 2026-11-26 Same-cell replication: SCOTCH human PBMC (Parse WT Mini v2 + ONT)
 
 SCOTCH (Xu et al., Nat Commun 2026; SRA PRJNA1105904): Parse WT Mini v2 Illumina and ONT reads of the same sublibraries. Only Sample8 is usable: Sample7's Illumina reads carry no barcodes (no barcode read, none in the names). The public reads were demultiplexed by split-pipe (names carry wells, primer, barcodes and UMI); the ONT barcode end is trimmed, so ONT cells come from the names and reads are oriented by the TSO (`analyses/scotch_pbmc/ont_from_headers.py`; 78% of reads usable). Illumina: synthetic barcode reads (bc1 + bc2 + bc3 + UMI) from the names and salmon/alevin-fry with a custom geometry (`prepare.py`, `sr_align.sh`); 9,557 cells; CellTypist Immune_All_Low: 5 types with ≥ 100 cells (classical monocytes 3,180, naive B 1,008, Tcm/naive helper T 308, CD16+ NK 153, memory B 144). ONT: 5.28M molecules in cells, median 726 gene-unique molecules per cell. One ONT download failed its checksum and was replaced. Same held-out design and rescoring as IGVF.
