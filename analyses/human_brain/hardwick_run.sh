@@ -5,7 +5,9 @@
 #                   reads assigned to it, re-stranded; then hardwick_reads.py chunks
 #   align           one task per chunk (chunks.txt): minimap2 map-hifi to the spliceu transcripts
 #   molecules       one task per chunk: sense alignments joined to cells (kinnex_parse/molecules.py)
-#   combine         one read per (cell, UMI); cell x gene counts; CellTypist Adult_Human_MTG labels
+#   combine         one read per (cell, UMI); cell x gene counts
+# then (login shell, module load python/3.12): ~/venv/celltypist/bin/python analyses/human_brain/hardwick_labels.py <out>
+# and hardwick_truth.py
 #
 # Run: sbatch analyses/human_brain/hardwick_run.sh blaze FCtx1 ; ... blaze FCtx2
 #      python analyses/human_brain/hardwick_cells.py <out>       (cells.tsv from the BLAZE whitelists)
@@ -43,8 +45,5 @@ case $1 in
     k=$(sed -n "${SLURM_ARRAY_TASK_ID}p" $OUT/chunks.txt)
     ~/venv/joli/bin/python analyses/kinnex_parse/molecules.py $OUT $REF chunk $k ;;
   combine)
-    ~/venv/joli/bin/python analyses/kinnex_parse/molecules.py $OUT $REF combine
-    module load python/3.12 2>/dev/null || true
-    ~/venv/celltypist/bin/python analyses/kinnex_parse/celltypist_labels.py $OUT/molecules $OUT/celltypist.tsv 200 \
-      Adult_Human_MTG.pkl ;;
+    ~/venv/joli/bin/python analyses/kinnex_parse/molecules.py $OUT $REF combine ;;
 esac
