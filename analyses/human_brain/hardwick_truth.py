@@ -3,8 +3,8 @@ Single-nucleus long-read reference for the human-brain atlas from the Hardwick e
 (frontal cortex, donors FCtx1 -> M1 and FCtx2 -> M2), in the format of analyses/mouse_brain/truth.py so that
 mouse_brain/evaluate.py scores human fits unchanged.
 
-Cell classes from CellTypist Adult_Human_MTG supertypes (hardwick_run.sh combine; majority voting) mapped to the Allen
-subclasses and classes of make_groups.py. Per donor x class, the molecules (one read per cell and UMI,
+Cell classes from hardwick_labels.py (short-read CellTypist Adult_Human_MTG for FCtx1, a long-read classifier trained
+on FCtx1 for FCtx2), as the Allen classes of make_groups.py. Per donor x class, the molecules (one read per cell and UMI,
 kinnex_parse/molecules.py combine) are fitted by long reads alone (JointEM, one unit, AnchoredTruncationModel with
 the uniform component on unspliced targets, poly(dT) rates and alignment-score weights as the atlas fits); the truth
 counts are the fitted molecule shares of spliced transcripts times the group's molecules. The capture (whole-exome
@@ -16,7 +16,6 @@ Writes <out.tsv.gz>: transcripts x "Cortex|<class>|<M1|M2>" and "Cortex|<class>|
 Run: python analyses/human_brain/hardwick_truth.py <hardwick_dir> <ref_dir> <out.tsv.gz>
 """
 
-import re
 import sys
 from pathlib import Path
 
@@ -29,24 +28,9 @@ from joli.lr_bias import AnchoredTruncationModel, fit_bias
 from joli.paf import read_fasta_lengths
 from joli.rad import libraries_from_molecules
 
+
 KAPPA0 = np.exp(-8.6)
 DONOR = {"FCtx1": "M1", "FCtx2": "M2"}
-SUBCLASS = [(r"^L2/3_IT|^L6_IT_\d|^L5_IT", "IT"), (r"^L4_IT", "L4 IT"), (r"^L6_IT_Car3", "L5/6 IT Car3"),
-            (r"^L5/6_NP", "L5/6 NP"), (r"^L5_ET", "L5 ET"), (r"^L6_CT", "L6 CT"), (r"^L6b", "L6b"),
-            (r"^Vip|^Sncg", "VIP"), (r"^Pvalb|^Chandelier", "PVALB"), (r"^Sst", "SST"), (r"^Lamp5", "LAMP5"),
-            (r"^Pax6", "PAX6"), (r"^Oligo", "oligodendrocyte"), (r"^Astro", "astrocyte"), (r"^OPC", "OPC"),
-            (r"^Micro", "microglia"), (r"^Endo|^VLMC|^Pericyte|^SMC", "endothelial")]
-GLUT = {"IT", "L4 IT", "L5/6 IT Car3", "L5/6 NP", "L5 ET", "L6 CT", "L6b"}
-GABA = {"VIP", "PVALB", "SST", "LAMP5", "PAX6"}
-
-
-def cell_class(supertype):
-    for pat, s in SUBCLASS:
-        if re.search(pat, supertype):
-            return "glutamatergic" if s in GLUT else "GABAergic" if s in GABA else s
-    return None
-
-
 def main(hdir, ref_dir, out):
     hdir, ref = Path(hdir), Path(ref_dir)
     names, tx_len = read_fasta_lengths(ref / "spliceu.fa")
@@ -55,8 +39,7 @@ def main(hdir, ref_dir, out):
     cells = pd.read_csv(hdir / "cells.tsv", sep="\t")
     order = pd.unique(cells["cell"])
     donor = cells.drop_duplicates("cell").set_index("cell")["donor"].reindex(order)
-    lab = pd.read_csv(hdir / "celltypist.tsv", sep="\t").set_index("cell")["cell_type"]
-    cls = lab.reindex(order).map(lambda s: cell_class(s) if isinstance(s, str) else None)
+    cls = pd.read_csv(hdir / "labels.tsv", sep="\t").set_index("cell")["cell_class"].reindex(order)
     print(pd.crosstab(cls.fillna("unlabelled"), donor).to_string(), flush=True)
     group = np.array([f"{c}|{DONOR[d]}" if isinstance(c, str) else "none" for c, d in zip(cls, donor)], dtype=object)
 
