@@ -2,7 +2,7 @@
 
 Joint short-read (SR) + long-read (LR) isoform quantification across many samples: LR gives identifiability, SR gives coverage. Pure transcript-level quantification. Details and results are in [LABNOTEBOOK.md](LABNOTEBOOK.md).
 
-Status as of 2026-11-24.
+Status as of 2026-11-30.
 
 ## 1. Bulk method development (WTC11, SG-NEx, simulations)
 
@@ -14,7 +14,7 @@ Done
 
 Open
 - Mixed results on SIRV-4 when SR is added. SR fragment G/C model implemented (optional): strong, reproducible G/C curve but little change in isoform fractions; salmon's full bias correction does no better. SR isoform error is fragment ambiguity, not bias.
-- Baselines on SG-NEx spike-ins done (oarfish, lr-kallisto, NanoCount, IsoQuant, miniQuant; MPAQT failed): joint JOLI best on sequins, second to oarfish's truncation model on SIRVs; JOLI's LR read-end model loses to oarfish's truncation model. Read-end gap closed: alignment-score weights (AS ≥ 0.95 best, exp(-gap/5), gap bin in the EC key) make ONT direct cDNA match or beat oarfish's truncation model, and the joint fit beats it on SIRV E2 (0.114 vs 0.118) and sequins (0.063 vs 0.070); SIRV-4 joint 0.143 vs 0.141. Next: carry the AS gap into the single-cell/atlas molecule files; baselines on WTC11 SIRV-4.
+- Baselines on SG-NEx spike-ins done (oarfish, lr-kallisto, NanoCount, IsoQuant, miniQuant; MPAQT failed): joint JOLI best on sequins, second to oarfish's truncation model on SIRVs; JOLI's LR read-end model loses to oarfish's truncation model. Read-end gap closed: alignment-score weights (AS ≥ 0.95 best, exp(-gap/5), gap bin in the EC key) make ONT direct cDNA match or beat oarfish's truncation model, and the joint fit beats it on SIRV E2 (0.114 vs 0.118) and sequins (0.063 vs 0.070); SIRV-4 joint 0.143 vs 0.141. Carried into the single-cell and atlas molecule files: the SR gain on same-cell data holds (IGVF unchanged, SCOTCH smaller but positive at every depth); neutral on the mouse-brain atlas. Next: baselines on WTC11 SIRV-4.
 - Empirical Bayes prior across samples (variational inference in place of plug-in Dirichlet).
 
 ## 2. Single cell: Parse SR + 10x Kinnex LR (PBMC, different donors)
@@ -52,7 +52,7 @@ Done
 
 Open
 - Bulk LR (PBMC Kinnex, heart) shows little cell-type isoform signal beyond the pooled tissue profile; only the mouse-brain truth confirms the joint model's cell-type isoform differences. Need more tissues with single-cell LR truth (human brain, other ScISOr-Seq/SnISOr-Seq sets).
-- A data-driven criterion for the SR weight that sees cell types (held-out single-cell LR where available, or a combined SR + LR held-out likelihood).
+- SR weight criterion: one single-cell truth replicate (Joglekar M1) picks weight 1, within 0.005 of the best on M2 (with Allen neurons too); weights 0.3–1 equivalent on Δψ, low weights better on absolute TV; default 0.3. Needs truth replicates, so not available for most tissues; a combined SR + LR held-out likelihood remains open.
 - Leave-one-region-out for cortex; striatum and cerebellum predictions (no bulk LR).
 - Allen human cortex (data use agreement unconfirmed); more Tabula Sapiens tissues.
 
@@ -68,6 +68,7 @@ Open
 
 ## Next, in order
 
-1. More single-cell LR truth for the atlas (human brain, other tissues); held-out single-cell LR as the SR-weight criterion (works on mouse brain).
-2. Same-cell SR + LR: replicate the IGVF cortex gain (SCOTCH PBMC, CAST nuclei); variational inference for uncertainty.
-3. Score-weighted alignments in the single-cell and atlas pipelines (AS gap in molecule files); baselines on WTC11.
+1. More single-cell LR truth for the atlas (human brain, other tissues), so the atlas result does not rest on mouse brain alone.
+2. Same-cell SR + LR: CAST/EiJ nuclei (strain-aware reference); variational inference for uncertainty.
+3. Baselines on WTC11 SIRV-4; striatum / cerebellum predictions and cortex leave-one-region-out.
+4. Paper figures and writing.
