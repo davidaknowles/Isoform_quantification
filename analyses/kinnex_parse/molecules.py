@@ -51,7 +51,7 @@ def chunk(kdir, ref_dir, k):
     r = reads.loc[rid]
     np.savez(kdir / "molecules" / f"chunk_{k}.npz",
              read=rid, cell=r["cell"].to_numpy(np.int32),
-             umi=encode_2bit(r["umi"].to_numpy(), 10),
+             umi=encode_2bit(r["umi"].to_numpy(), int(r["umi"].str.len().max())),        # Parse 10, 10x 12
              half=(r["primer"] == "random hexamer").to_numpy(np.uint8),
              cdna_len=r["cdna_len"].to_numpy(np.int32),
              tx_idx=pos[aln["tx"].astype(str)].to_numpy(np.int32),
