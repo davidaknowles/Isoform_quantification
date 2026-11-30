@@ -28,8 +28,11 @@ awk -F'\t' -v g="$group" '$1==g {print $2"\t"$3}' $SR/cells.tsv > $O/cells.txt
 # unreadable BAMs (some Tabula Muris Senis files have no valid header) are skipped and counted
 skipped=0
 while IFS=$'\t' read -r cell bam; do
-  if [ -d "$bam" ]; then   # a directory of <cell>_1.fastq.gz / <cell>_2.fastq.gz (Allen SRA runs)
-    ln -s "$bam/${cell}_1.fastq.gz" $TMP/${cell}_R1.fq.gz; ln -s "$bam/${cell}_2.fastq.gz" $TMP/${cell}_R2.fq.gz
+  if [ -d "$bam" ]; then   # a directory of <cell>_{1,2}.fastq.gz (Allen SRA runs) or <cell>_R{1,2}.fastq.gz (NeMO)
+    for k in 1 2; do
+      f="$bam/${cell}_${k}.fastq.gz"; [ -e "$f" ] || f="$bam/${cell}_R${k}.fastq.gz"
+      ln -s "$f" $TMP/${cell}_R${k}.fq.gz
+    done
     continue
   fi
   if ! $SAMTOOLS quickcheck "$bam" 2>/dev/null; then skipped=$((skipped + 1)); continue; fi
