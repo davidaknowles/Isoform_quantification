@@ -3,7 +3,7 @@ Cell-class composition of the bulk long-read tissues by gene-level deconvolution
 
 Bulk gene profile: the LR_bulk fit of each tissue (molar fractions, spliced targets, summed per gene).
 Reference profiles: the gene-level SR profiles of the tissue's region x class groups (fit.py sr_genes.tsv.gz,
-from single-gene ECs; mean over ages, except Allen groups "<region>|<class>|Allen_*", each a component of its own) and,
+from single-gene ECs; mean over ages, except subtype groups (fit.own_component, e.g. "<region>|<class>|Allen_Glut"), each a component of its own) and,
 optionally for cortex, Allen MOp SMART-seq glutamatergic and GABAergic neurons (exon read counts
 summed per class and divided by the median spliced transcript length of the gene, so on a molecule scale;
 the Tabula Muris Senis cortex neurons express little Slc17a7 and do not represent cortical excitatory
@@ -23,6 +23,9 @@ import numpy as np
 import pandas as pd
 
 from joli.deconv import mixture_weights
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fit import own_component  # noqa: E402
 
 MOLECULES = 1e6          # scale of the bulk pseudo-counts (does not change the weights)
 
@@ -84,9 +87,9 @@ def main(fit_dir, ref_dir, allen_dir, out, sr_genes_tsv=None):
         ref = {}
         for c in sorted({c.split("|")[1] for c in S.columns if c.startswith(f"{tissue}|")}):
             cols = [x for x in S.columns if x.startswith(f"{tissue}|{c}|")]
-            for x in [x for x in cols if x.split("|")[2].startswith("Allen_")]:
+            for x in [x for x in cols if own_component(x.split("|")[2])]:
                 ref[f"{c}:{x.split('|')[2]}"] = S[x]
-            rest = [x for x in cols if not x.split("|")[2].startswith("Allen_")]
+            rest = [x for x in cols if not own_component(x.split("|")[2])]
             if rest:
                 ref[f"{c}:SR"] = S[rest].mean(axis=1)
         ref = pd.DataFrame(ref)

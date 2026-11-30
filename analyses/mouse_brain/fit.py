@@ -44,6 +44,7 @@ Run: python analyses/mouse_brain/fit.py <libraries.pkl> <out_dir> [ct_sd] [compo
 """
 
 import copy
+import re
 import sys
 import time
 from pathlib import Path
@@ -109,11 +110,17 @@ def scaled(lib, w):
     return out
 
 
+def own_component(age):
+    """Whether an SR group is a deconvolution component of its own: its age slot holds a subtype (e.g. Allen_Glut,
+    a human neuron subclass) rather than an age ("3m", "18m") or "all"; groups that are ages of a class are averaged."""
+    return not (re.fullmatch(r"\d+m", str(age)) or str(age) == "all")
+
+
 def library_compositions(z, srg, groups, sr_keys, base_units, lr_tissue, keys):
     """
     {library: {base unit: weight}} by gene-level deconvolution of each bulk library: reads in its ECs whose targets
     are all spliced isoforms of one gene, against the SR gene profiles of its tissue's classes (srg columns): the mean
-    over a class's groups, except Allen groups (age "Allen_*"), each a component of its own; components are summed
+    over a class's groups, except subtype groups (own_component), each a component of its own; components are summed
     per class (as composition.py).
     """
     gene = np.where(z["unspliced"], -1, z["genes"])
@@ -125,7 +132,7 @@ def library_compositions(z, srg, groups, sr_keys, base_units, lr_tissue, keys):
         comps, unit_of = [], []
         for k, u in enumerate(units):
             gs = [g for g in sr_keys if (groups.loc[g, "region"], groups.loc[g, "cell_class"]) == u]
-            allen = [g for g in gs if str(groups.loc[g, "age"]).startswith("Allen_")]
+            allen = [g for g in gs if own_component(groups.loc[g, "age"])]
             rest = [g for g in gs if g not in allen]
             for c in [[g] for g in allen] + ([rest] if rest else []):
                 comps.append(srg[c].mean(axis=1).to_numpy())
