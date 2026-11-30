@@ -371,7 +371,7 @@ Allen groups are now the mouse-brain default. SR weight grid with them (all bulk
 | sign agreement, pooled | 0.806 | 0.823 | 0.833 | 0.847 | **0.880** |
 | common-gene TV | **0.134** | 0.140 | 0.143 | 0.145 | 0.145 |
 
-As with the Tabula Muris Senis neurons, choosing on M1 picks weight 1, which is within 0.005 of the best on M2. Differential usage rises with the SR weight up to 0.3–1, while absolute TV favours low weights (0.134 at 0.01): SR carries the cell-type differences, and the bulk long reads carry absolute isoform fractions that are closer to the truth's platform. Weights 0.3 and 1 are equivalent on Δψ; weight 1 has higher sign agreement (0.88 vs 0.85). The default stays 0.3.
+As with the Tabula Muris Senis neurons, choosing on M1 picks weight 1, which is within 0.005 of the best on M2. Differential usage rises with the SR weight up to 0.3–1, while absolute TV favours low weights (0.134 at 0.01): SR carries the cell-type differences, while absolute fractions are probably closer to the truth when the long reads (same platform family as the truth) dominate. Weights 0.3 and 1 are equivalent on Δψ; weight 1 has higher sign agreement (0.88 vs 0.85). The default stays 0.3.
 
 ### 2026-11-26 Same-cell replication: SCOTCH human PBMC (Parse WT Mini v2 + ONT)
 
