@@ -6,6 +6,11 @@
 #   align           one task per chunk (chunks.txt): minimap2 map-hifi to the spliceu transcripts
 #   molecules       one task per chunk: sense alignments joined to cells (kinnex_parse/molecules.py)
 #   combine         one read per (cell, UMI); cell x gene counts
+# ONT runs (same 10x cDNA; HW_OUT=<hardwick>/ont_quant PRESET=map-ont for align / molecules / combine):
+#   ont_dump <run>      fasterq-dump of <hardwick>/ont/<run>.sra, gzipped
+#   ont_blaze <donor>   BLAZE2 assignment to the donor's PacBio whitelist (no whitelisting, so the cells and labels are
+#                       the PacBio ones), then hardwick_reads.py chunks into <hardwick>/ont_quant
+#      cp <hardwick>/{cells,labels}.tsv <hardwick>/ont_quant/ ; chunks.txt as above
 # then (login shell, module load python/3.12): ~/venv/celltypist/bin/python analyses/human_brain/hardwick_labels.py <out>
 # and hardwick_truth.py
 #
@@ -18,7 +23,9 @@
 #SBATCH --mem=64G
 #SBATCH -t 2-00:00:00
 set -euo pipefail
-OUT=/gpfs/commons/groups/knowles_lab/daknowles/JOLI/hardwick
+HW=/gpfs/commons/groups/knowles_lab/daknowles/JOLI/hardwick
+OUT=${HW_OUT:-$HW}
+PRESET=${PRESET:-map-hifi}
 REF=/gpfs/commons/groups/knowles_lab/daknowles/JOLI/ref/gencode49
 REPO=/gpfs/commons/home/daknowles/projects/JOLI/Isoform_quantification
 MM=/nfs/sw/easybuild/software/minimap2/2.29/minimap2
@@ -39,8 +46,23 @@ case $1 in
     ~/venv/joli/bin/python analyses/human_brain/hardwick_reads.py $D/matched_reads.fastq.gz $OUT $donor ${IDX[$donor]} ;;
   align)
     k=$(sed -n "${SLURM_ARRAY_TASK_ID}p" $OUT/chunks.txt)
-    $MM -c -x map-hifi -N 100 -t $T $REF/spliceu.hifi.mmi $OUT/reads/cdna_$k.fa.gz 2> $OUT/minimap2/cdna_$k.log \
+    $MM -c -x $PRESET -N 100 -t $T $REF/spliceu.${PRESET#map-}.mmi $OUT/reads/cdna_$k.fa.gz 2> $OUT/minimap2/cdna_$k.log \
       | gzip -1 > $OUT/minimap2/cdna_$k.paf.gz ;;
+  ont_dump)
+    module load SRA-Toolkit/3.2.0-gompi-2023b
+    mkdir -p $HW/ont/fastq
+    fasterq-dump -e $T -t $HW/ont/fastq -O $HW/ont/fastq $HW/ont/$2.sra
+    pigz -p $T $HW/ont/fastq/$2*.fastq ;;
+  ont_blaze)
+    donor=$2
+    declare -A IDX=([FCtx1]=3 [FCtx2]=4)
+    D=$HW/ont_quant/blaze/$donor
+    mkdir -p $D/in
+    awk -F'\t' -v s="${donor}_ONT" '$2==s {print $1}' $HW/runs.tsv | while read r; do
+      for f in $HW/ont/fastq/$r*.fastq.gz; do ln -sf $f $D/in/; done; done
+    ~/venv/blaze/bin/blaze --kit-version 3v3 --no-whitelisting --known-bc-list $HW/blaze/$donor/whitelist.csv \
+      --threads $T --minimal_stdout --output-prefix $D/ $D/in
+    ~/venv/joli/bin/python analyses/human_brain/hardwick_reads.py $D/matched_reads.fastq.gz $HW/ont_quant $donor ${IDX[$donor]} ;;
   molecules)
     k=$(sed -n "${SLURM_ARRAY_TASK_ID}p" $OUT/chunks.txt)
     ~/venv/joli/bin/python analyses/kinnex_parse/molecules.py $OUT $REF chunk $k ;;
