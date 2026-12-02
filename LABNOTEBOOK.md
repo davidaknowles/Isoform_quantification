@@ -354,7 +354,9 @@ Result (SR weight 0.3, per-library composition; `analyses/human_brain/fit.py`, 5
 | OPC | 120 | 0.129 | 0.109 | 0.525 | 0.541 |
 | microglia | 104 | 0.137 | 0.167 | 0.548 | 0.464 |
 
-LR_bulk is near 0 by construction. The joint model's cell-type differences agree with FCtx1 about as well as the second donor's own single-nucleus long reads do (better for GABAergic, astrocyte, oligodendrocyte), so it is at the ceiling this truth allows, but the ceiling is low (r 0.11–0.30, against 0.67 consensus in mouse). Likely reasons for the noisy truth: 10x 3' cDNA reads (median 970 nt) rarely span the features that distinguish isoforms of longer transcripts, the exome capture, FCtx2's depth, and donor differences. Endothelial has too few molecules to score.
+LR_bulk is near 0 by construction. The joint model's cell-type differences agree with FCtx1 about as well as the second donor's own single-nucleus long reads do (better for GABAergic, astrocyte, oligodendrocyte), so it is at the ceiling this truth allows, but the ceiling is low (r 0.11–0.30, against 0.67 consensus in mouse). Likely reasons for the noisy truth: postmortem tissue with longer post-mortem interval and lower RIN than the mouse (more degraded RNA, so more truncated molecules), 10x 3' cDNA reads (median 970 nt) that rarely span the features distinguishing isoforms of longer transcripts, the exome capture, FCtx2's depth, and donor differences. Endothelial has too few molecules to score.
+
+FCtx2's PacBio reads lost to BLAZE (adapters at both ends, 47%) are not recoverable: 57% of FCtx2 reads carry read 1 + barcode + UMI + poly(T) at both ends, often with different barcodes or UMIs and no TSO between them, i.e. two 3' fragments joined at their 5' ends (chimeras). Next: the Hardwick ONT runs of the same cDNA (FCtx1 185M, FCtx2 106M reads), assigned to the PacBio cells, fitted jointly with PacBio per donor × class.
 
 ### 2026-11-28 Score weights in the single-cell and atlas pipelines; Allen SMART-seq v4 neurons for the mouse-brain atlas
 
