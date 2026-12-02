@@ -7,7 +7,7 @@
 #   molecules       one task per chunk: sense alignments joined to cells (kinnex_parse/molecules.py)
 #   combine         one read per (cell, UMI); cell x gene counts
 # ONT runs (same 10x cDNA; HW_OUT=<hardwick>/ont_quant PRESET=map-ont for align / molecules / combine):
-#   ont_dump <run>      fasterq-dump of <hardwick>/ont/<run>.sra, gzipped
+#   ont_dump <run>      fasterq-dump of <hardwick>/ont/<run>.sra
 #   ont_blaze <donor>   BLAZE2 assignment to the donor's PacBio whitelist (no whitelisting, so the cells and labels are
 #                       the PacBio ones), then hardwick_reads.py chunks into <hardwick>/ont_quant
 #      cp <hardwick>/{cells,labels}.tsv <hardwick>/ont_quant/ ; chunks.txt as above
@@ -51,15 +51,14 @@ case $1 in
   ont_dump)
     module load SRA-Toolkit/3.2.0-gompi-2023b
     mkdir -p $HW/ont/fastq
-    fasterq-dump -e $T -t $HW/ont/fastq -O $HW/ont/fastq $HW/ont/$2.sra
-    pigz -p $T $HW/ont/fastq/$2*.fastq ;;
+    fasterq-dump -e $T -t $HW/ont/fastq -O $HW/ont/fastq $HW/ont/$2.sra ;;    # uncompressed (no pigz on the nodes)
   ont_blaze)
     donor=$2
     declare -A IDX=([FCtx1]=3 [FCtx2]=4)
     D=$HW/ont_quant/blaze/$donor
     mkdir -p $D/in
     awk -F'\t' -v s="${donor}_ONT" '$2==s {print $1}' $HW/runs.tsv | while read r; do
-      for f in $HW/ont/fastq/$r*.fastq.gz; do ln -sf $f $D/in/; done; done
+      for f in $HW/ont/fastq/$r*.fastq*; do ln -sf $f $D/in/; done; done
     ~/venv/blaze/bin/blaze --kit-version 3v3 --no-whitelisting --known-bc-list $HW/blaze/$donor/whitelist.csv \
       --threads $T --minimal_stdout --output-prefix $D/ $D/in
     ~/venv/joli/bin/python analyses/human_brain/hardwick_reads.py $D/matched_reads.fastq.gz $HW/ont_quant $donor ${IDX[$donor]} ;;
