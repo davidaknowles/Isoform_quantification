@@ -343,6 +343,19 @@ Short reads: Allen human multiple-cortical-area SMART-seq v4 nuclei (controlled 
 
 Truth: no open whole-transcriptome single-nucleus long-read set of adult human neocortex exists. Hardwick et al. 2022 (SnISOr-Seq, mid-frontal cortex, two donors) has PacBio reads of exome-captured 10x 3' v3 cDNA (20M and 5M reads). GEO GSE178175 holds the same 10x short-read matrix under both donors; barcode overlap shows it is FCtx1's (97.9% of FCtx1 long-read cells, 0.4% of FCtx2's). Pipeline (`analyses/human_brain/hardwick_*`): BLAZE2 barcode whitelisting and assignment (7,713 and 6,442 nuclei; 52% and 40% of reads in cells, FCtx2 losing 47% of reads with adapters at both ends), minimap2 and molecule collapse (`kinnex_parse/molecules.py`; 8.2M molecules). CellTypist (Adult_Human_MTG) on long-read gene counts sends most nuclei to microglia, so FCtx1 classes come from CellTypist on its short reads, and FCtx2 classes from a logistic regression trained on FCtx1 long-read counts with those classes (5-fold accuracy 0.968 on FCtx1). Truth counts per donor × class are long-read-only fits (AnchoredTruncationModel, score weights) scaled to the group's molecules (`hardwick_truth.py`), written as replicates M1 (FCtx1) and M2 (FCtx2) for `mouse_brain/evaluate.py`. Molecules M1 / M2: glutamatergic 2.66M / 0.92M, GABAergic 1.14M / 0.21M, astrocyte 1.19M / 69k, oligodendrocyte 0.86M / 3k, OPC 0.47M / 11k, microglia 0.42M / 8k, endothelial 29k / 0.5k. FCtx2 is shallow, and its glia mostly fall below 100 UMIs, so replicate comparisons are limited to neurons and astrocytes. Caveat: exome capture distorts gene coverage; within-gene isoform fractions, which are scored, should be less affected.
 
+Result (SR weight 0.3, per-library composition; `analyses/human_brain/fit.py`, 5.4 h, 330 GB). Mean DLPFC composition: glutamatergic 0.51, oligodendrocyte 0.24, astrocyte 0.11, endothelial 0.07, GABAergic 0.04, OPC 0.03, microglia 0.01. Absolute isoform fractions cannot be scored against this truth: the two truth donors differ by median gene TV 0.25 (glutamatergic) to 0.78 (oligodendrocyte), against 0.04 in mouse, and every estimate is at 0.47–0.53. Differential isoform usage (class vs mean of other classes) scored against FCtx1, with FCtx2's truth as a replicate ceiling:
+
+| class | genes | Δψ r, joint consensus | Δψ r, truth FCtx2 | sign agreement, joint consensus | sign agreement, truth FCtx2 |
+|---|---|---|---|---|---|
+| glutamatergic | 392 | 0.282 | 0.298 | 0.679 | 0.610 |
+| GABAergic | 413 | 0.191 | 0.135 | 0.603 | 0.523 |
+| astrocyte | 417 | 0.236 | 0.178 | 0.676 | 0.535 |
+| oligodendrocyte | 326 | 0.210 | 0.149 | 0.592 | 0.458 |
+| OPC | 120 | 0.129 | 0.109 | 0.525 | 0.541 |
+| microglia | 104 | 0.137 | 0.167 | 0.548 | 0.464 |
+
+LR_bulk is near 0 by construction. The joint model's cell-type differences agree with FCtx1 about as well as the second donor's own single-nucleus long reads do (better for GABAergic, astrocyte, oligodendrocyte), so it is at the ceiling this truth allows, but the ceiling is low (r 0.11–0.30, against 0.67 consensus in mouse). Likely reasons for the noisy truth: 10x 3' cDNA reads (median 970 nt) rarely span the features that distinguish isoforms of longer transcripts, the exome capture, FCtx2's depth, and donor differences. Endothelial has too few molecules to score.
+
 ### 2026-11-28 Score weights in the single-cell and atlas pipelines; Allen SMART-seq v4 neurons for the mouse-brain atlas
 
 Molecule collapse (`analyses/kinnex_parse/molecules.py`) now keeps alignments with AS ≥ 0.95 × best and stores each alignment's AS gap; `joli.rad.libraries_from_molecules` adds the gap bin as an EC feature and the weight exp(−gap/5), as on SG-NEx. Gains are relative to LR_design_ct0.5 on the same (score-weighted or tie-only) molecules, held-out gain per molecule at LR training fractions 0.05 / 0.25 / 0.9:
