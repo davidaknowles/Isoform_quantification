@@ -356,7 +356,22 @@ Result (SR weight 0.3, per-library composition; `analyses/human_brain/fit.py`, 5
 
 LR_bulk is near 0 by construction. The joint model's cell-type differences agree with FCtx1 about as well as the second donor's own single-nucleus long reads do (better for GABAergic, astrocyte, oligodendrocyte), so it is at the ceiling this truth allows, but the ceiling is low (r 0.11–0.30, against 0.67 consensus in mouse). Likely reasons for the noisy truth: postmortem tissue with longer post-mortem interval and lower RIN than the mouse (more degraded RNA, so more truncated molecules), 10x 3' cDNA reads (median 970 nt) that rarely span the features distinguishing isoforms of longer transcripts, the exome capture, FCtx2's depth, and donor differences. Endothelial has too few molecules to score.
 
-FCtx2's PacBio reads lost to BLAZE (adapters at both ends, 47%) are not recoverable: 57% of FCtx2 reads carry read 1 + barcode + UMI + poly(T) at both ends, often with different barcodes or UMIs and no TSO between them, i.e. two 3' fragments joined at their 5' ends (chimeras). Next: the Hardwick ONT runs of the same cDNA (FCtx1 185M, FCtx2 106M reads), assigned to the PacBio cells, fitted jointly with PacBio per donor × class.
+FCtx2's PacBio reads lost to BLAZE (adapters at both ends, 47%) are not recoverable: 57% of FCtx2 reads carry read 1 + barcode + UMI + poly(T) at both ends, often with different barcodes or UMIs and no TSO between them, i.e. two 3' fragments joined at their 5' ends (chimeras). Hardwick ONT runs of the same cDNA added (`hardwick_run.sh ont_dump / ont_blaze`, map-ont): BLAZE assigns 68M FCtx1 and 52M FCtx2 reads to the PacBio-called nuclei (so the same labels), 68M molecules (UMIs deduplicated exactly, so ONT UMI errors leave some duplicates). The truth is now one long-read fit per donor × class over the PacBio and ONT libraries, each with its own read-end model (`truth_hardwick_pb_ont`). Molecules M1 / M2: glutamatergic 17.0M / 20.9M, GABAergic 7.4M / 5.0M, astrocyte 7.3M / 1.6M, oligodendrocyte 5.4M / 62k, OPC 2.9M / 0.25M, microglia 2.6M / 0.18M, endothelial 0.18M / 13k.
+
+Depth does not make the donors agree: median gene TV between the donors' truths is still 0.20 (glutamatergic), 0.24 (GABAergic), 0.32 (astrocyte), larger than between one class and the pooled other classes of the same donors (0.13–0.19). A donor or sample effect on isoform fractions (RNA quality, post-mortem interval) exceeds the cell-type differences, so absolute fractions remain unscorable.
+
+Differential isoform usage, joint consensus (same fit, SR weight 0.3) against each donor, with the other donor's truth as the ceiling (Δψ Pearson; genes in parentheses):
+
+| class | scored on FCtx1: model | FCtx2 truth | scored on FCtx2: model | FCtx1 truth |
+|---|---|---|---|---|
+| glutamatergic | 0.222 (2306) | 0.312 | 0.282 (603) | 0.523 |
+| GABAergic | 0.150 (2373) | 0.186 | 0.130 (605) | 0.337 |
+| astrocyte | 0.131 (2405) | 0.175 | 0.215 (911) | 0.508 |
+| oligodendrocyte | 0.123 (2214) | 0.054 | 0.097 (7) | 0.580 |
+| OPC | 0.095 (1551) | 0.076 | 0.106 (78) | 0.413 |
+| microglia | 0.086 (1454) | 0.122 | −0.058 (50) | 0.448 |
+
+Sign agreement of the model 0.50–0.67 (LR_bulk 0.04, by construction near zero correlation). With the deeper truth, many more genes are scored (1,500–2,400 per class against 100–400 with PacBio alone) and the model's correlations fall to 0.09–0.22 on FCtx1. They are below the FCtx2 ceiling for neurons and astrocytes, and well below what the deep FCtx1 truth predicts of FCtx2 (0.34–0.58). Unlike mouse (consensus 0.67, at the truth's level), the human joint model recovers only part of the cell-type isoform differences that replicate across donors. Candidate reasons: the short reads come from other cortical areas and younger donors than the frontal-cortex truth and the aged (half Alzheimer's) DLPFC bulk; nuclear SMART-seq v4 reads; the truth's own model dependence (3'-biased reads).
 
 ### 2026-11-28 Score weights in the single-cell and atlas pipelines; Allen SMART-seq v4 neurons for the mouse-brain atlas
 
