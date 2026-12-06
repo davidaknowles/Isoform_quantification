@@ -31,7 +31,7 @@ def main(truth_path, ref_dir, out, *fit_dirs):
         g = t2g.reindex(tpm.index)
         for rep in ("M1", "M2"):
             d = E.diu(tpm, truth, g, rep)
-            rows.append(d[d.estimate.isin(["joint", "joint_consensus"])].assign(fit=Path(fd).name, scored_on=rep))
+            rows.append(d[d.estimate.isin(["joint", "joint_consensus"])].assign(fit=f"{Path(fd).parent.name}/{Path(fd).name}", scored_on=rep))
     g = t2g.reindex(tpm.index)
     for rep, other in (("M1", "M2"), ("M2", "M1")):
         fake = pd.DataFrame({f"joint|Cortex|{c}": truth[f"Cortex|{c}|{other}"] for c in classes}).reindex(tpm.index)
