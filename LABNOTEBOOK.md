@@ -373,6 +373,16 @@ Differential isoform usage, joint consensus (same fit, SR weight 0.3) against ea
 
 Sign agreement of the model 0.50–0.67 (LR_bulk 0.04, by construction near zero correlation). With the deeper truth, many more genes are scored (1,500–2,400 per class against 100–400 with PacBio alone) and the model's correlations fall to 0.09–0.22 on FCtx1. They are below the FCtx2 ceiling for neurons and astrocytes, and well below what the deep FCtx1 truth predicts of FCtx2 (0.34–0.58). Unlike mouse (consensus 0.67, at the truth's level), the human joint model recovers only part of the cell-type isoform differences that replicate across donors. Candidate reasons: the short reads come from other cortical areas and younger donors than the frontal-cortex truth and the aged (half Alzheimer's) DLPFC bulk; nuclear SMART-seq v4 reads; the truth's own model dependence (3'-biased reads).
 
+SR weight grid (`analyses/human_brain/score_grid.py`, PacBio + ONT truth; consensus Δψ r, median over classes with ≥ 20 genes):
+
+| SR weight | 0.03 | 0.1 | 0.3 | 1 | 3 |
+|---|---|---|---|---|---|
+| scored on FCtx1 | 0.132 | 0.130 | 0.131 | 0.135 | 0.134 |
+| scored on FCtx2 | 0.140 | 0.130 | 0.130 | 0.129 | 0.136 |
+| common-gene TV | 0.456 | 0.471 | 0.493 | 0.521 | 0.555 |
+
+Ceilings: FCtx2 truth on FCtx1 0.175, FCtx1 truth on FCtx2 0.448. Differential usage does not depend on the SR weight over a 100-fold range (spread 0.005 on FCtx1, 0.011 on FCtx2; per class, glutamatergic falls slightly with weight, 0.229 → 0.200, OPC and microglia rise slightly), while absolute TV rises steadily with it, as in mouse. Choosing on FCtx1 picks 1, which is 0.011 below the best on FCtx2. The gap to the replicate ceiling is not a matter of SR weighting; the default stays 0.3.
+
 ### 2026-11-28 Score weights in the single-cell and atlas pipelines; Allen SMART-seq v4 neurons for the mouse-brain atlas
 
 Molecule collapse (`analyses/kinnex_parse/molecules.py`) now keeps alignments with AS ≥ 0.95 × best and stores each alignment's AS gap; `joli.rad.libraries_from_molecules` adds the gap bin as an EC feature and the weight exp(−gap/5), as on SG-NEx. Gains are relative to LR_design_ct0.5 on the same (score-weighted or tie-only) molecules, held-out gain per molecule at LR training fractions 0.05 / 0.25 / 0.9:
