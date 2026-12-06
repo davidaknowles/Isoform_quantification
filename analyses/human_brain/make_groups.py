@@ -11,7 +11,9 @@ on disk. Subclass groups enter the fit as short-read units of their class (the a
 Writes <out_dir>/sr/groups.tsv (group, region, cell_class, age, n_cells) and cells.tsv (group, cell, FASTQ directory
 for analyses/mouse_brain/sr_group.sh).
 
-Run: python analyses/human_brain/make_groups.py <metadata.csv> <data_dir (one directory of FASTQs per nucleus)> <out_dir>
+With an area list (comma-separated region_label values, e.g. CgG,M1lm,M1ul), only nuclei of those areas are used.
+
+Run: python analyses/human_brain/make_groups.py <metadata.csv> <data_dir (one directory of FASTQs per nucleus)> <out_dir> [areas]
 """
 
 import sys
@@ -26,11 +28,13 @@ GLIA = {"Oligodendrocyte": "oligodendrocyte", "Astrocyte": "astrocyte", "OPC": "
 MIN_CELLS, MAX_CELLS = 30, 300
 
 
-def main(meta_csv, data_dir, out_dir):
+def main(meta_csv, data_dir, out_dir, areas=None):
     out, data = Path(out_dir), Path(data_dir)
     (out / "sr").mkdir(parents=True, exist_ok=True)
     m = pd.read_csv(meta_csv, low_memory=False)
     m = m[~m.outlier_call.astype(str).eq("True") & m.subclass_label.notna()].copy()
+    if areas:
+        m = m[m.region_label.isin(areas.split(","))]
     m["cell_class"] = m.class_label.map(CLASS).fillna(m.subclass_label.map(GLIA))
     m = m.dropna(subset=["cell_class"])
     m["age"] = m.subclass_label.str.replace(r"[ /]", "_", regex=True)
@@ -59,4 +63,4 @@ def main(meta_csv, data_dir, out_dir):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])
