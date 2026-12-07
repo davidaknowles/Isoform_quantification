@@ -437,6 +437,23 @@ Over LR alone on molecules it can score (91–99%): joint_dgene +0.012 / +0.003 
 
 The design-prior joint fit (SR units = LR units rescaled per gene) beats the design-prior LR control at every LR depth in both same-cell data sets, overall and within gene, most when long reads are sparse; the shared-profile fit gains overall at low depth but is not consistent within gene. Default for same-cell data: joint_dgene.
 
+### 2026-12-07 Published baselines on LRGASP PacBio (WTC11, H1; SIRV Set 4)
+
+LRGASP PacBio poly(A) and CapTrap runs of WTC11 and H1, three replicates each (12 runs, all with SIRV Set 4, equimolar), mapped to the SG-NEx spike-in reference; baseline scripts with `DATASET=lrgasp` (`analyses/baselines/common.sh`), JOLI long reads alone with the current read-end model (`sgnex/readend_variants.py ... PacBio,CapTrap`), scored by `sgnex/spikein_eval.py`. miniQuant without short reads (no matched poly(A) short reads with spike-ins), no MPAQT. Gene TV of SIRV isoform fractions; SD of log abundance over the 69 SIRV isoforms (0 = equimolar); long-SIRV / isoform mean abundance (1 = no length bias). Means over replicates, H1 / WTC11:
+
+| fit | PacBio TV | PacBio SD | CapTrap TV | CapTrap SD |
+|---|---|---|---|---|
+| JOLI (best-score ties) | 0.287 / 0.319 | 1.63 / 1.56 | 0.228 / 0.208 | 1.82 / 1.42 |
+| JOLI + score weights | 0.286 / 0.312 | 1.64 / 1.57 | 0.244 / 0.206 | 1.78 / 1.39 |
+| oarfish + truncation | 0.286 / 0.312 | 1.64 / 1.56 | 0.245 / 0.204 | 1.78 / 1.38 |
+| oarfish (coverage) | 0.357 / 0.385 | 2.26 / 2.12 | 0.255 / 0.220 | 2.13 / 1.81 |
+| IsoQuant | 0.295 / 0.309 | 1.11 / 1.10 | 0.229 / 0.224 | 1.55 / 1.06 |
+| lr-kallisto | 0.345 / 0.312 | 1.17 / 1.08 | 0.373 / 0.403 | 2.13 / 1.69 |
+| NanoCount | 0.356 / 0.393 | 1.96 / 1.79 | 0.260 / 0.206 | 2.01 / 1.60 |
+| miniQuant | 0.346 / 0.352 | 2.02 / 1.73 | 0.255 / 0.214 | 2.21 / 1.89 |
+
+On isoform fractions JOLI, oarfish's truncation model and IsoQuant are equivalent and best on both platforms (JOLI and oarfish+trunc give nearly the same numbers, as their models nearly coincide). On abundance across SIRV genes IsoQuant (unique reads only) is best on both platforms and lr-kallisto on PacBio; JOLI and oarfish+trunc spread more (SD 1.6 against 1.1 on PacBio), so the gap is in gene-level totals rather than within-gene fractions. Score weights change nothing on PacBio (accurate reads, few alignments below the best score). Long SIRVs are under-estimated by every method (JOLI 0.46–0.66 of the isoform mean on PacBio, 0.02–0.06 on CapTrap; lr-kallisto 0.06 even on PacBio).
+
 ### 2026-11-25 Published baselines on the SG-NEx spike-ins
 
 `analyses/baselines/` (installs, alignment, per-tool runs, collect, summarize; results in `analyses/results/sgnex_baselines_summary.tsv`). Long-read tools on each ONT protocol per replicate (minimap2 map-ont BAMs where needed): oarfish 0.13.0 (default coverage model, and the new `--model-truncation`), lr-kallisto (kallisto 0.52 long mode, k = 63), NanoCount 1.1 (negative-strand alignments kept, needed for cDNA), IsoQuant 4.1 (annotation-only quantification on the genome); hybrid miniQuant 1.4.1 (Illumina + one ONT protocol). MPAQT 2.4.0 failed (its P-matrix read simulation yields almost no pseudoaligned reads; not pursued). Mean over 3 replicates of the median gene TV of within-gene fractions:
