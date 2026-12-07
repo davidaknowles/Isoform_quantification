@@ -12,7 +12,9 @@ SR fragments (FragmentModel) with both ONT protocols, each with its own read-end
 column SRfrag+allLR+<variant>.
 Writes {out_dir}/{cell}_rep{rep}_tpm.tsv.gz (columns <protocol>+<variant>) for spikein_eval.py.
 
-Run: python analyses/sgnex/readend_variants.py <cell> <rep> <sgnex_dir> <out_dir> [variants]
+Run: python analyses/sgnex/readend_variants.py <cell> <rep> <sgnex_dir> <out_dir> [variants] [protocols]
+    protocols: comma-separated long-read protocols (default directcDNA,cDNA; LRGASP: PacBio or CapTrap, with
+    <sgnex_dir> the LRGASP directory holding minimap2/ and a link ref -> the SG-NEx reference)
 """
 
 import sys
@@ -48,7 +50,7 @@ def lr_library(raw_by_frac, raw, proto, names, tx_len, v):
     return library_from_alignments(proto, aln, names, features=feat, weight=weight), model, len(aln)
 
 
-def main(cell, rep, sgnex_dir, out_dir, variants=None):
+def main(cell, rep, sgnex_dir, out_dir, variants=None, protocols="directcDNA,cDNA"):
     sgnex_dir, out = Path(sgnex_dir), Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     stem = f"{cell}_rep{rep}"
@@ -58,7 +60,7 @@ def main(cell, rep, sgnex_dir, out_dir, variants=None):
     lr_only = [v for v in wanted if not v.startswith("joint:")]
     joint = [v.split(":", 1)[1] for v in wanted if v.startswith("joint:")]
     joint_libs = {v: [] for v in joint}
-    for proto in ["directcDNA", "cDNA"]:
+    for proto in protocols.split(","):
         raw = read_paf(sgnex_dir / "minimap2" / f"{stem}_{proto}.paf.gz")
         cache = {}
         for v in lr_only:
@@ -94,4 +96,4 @@ def main(cell, rep, sgnex_dir, out_dir, variants=None):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:6])
+    main(*sys.argv[1:7])

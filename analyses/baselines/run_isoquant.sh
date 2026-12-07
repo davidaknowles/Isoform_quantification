@@ -22,5 +22,5 @@ mkdir -p $o
 python $IQ --version
 SECONDS=0
 python $IQ --reference $GENOME --genedb $REF/isoquant_db/annotation.db --fastq ${reads//,/ } \
-  --data_type nanopore --analysis quant --labels $name --prefix $name -t 16 -o $o --force
+  --data_type $IQ_TYPE --analysis quant --labels $name --prefix $name -t 16 -o $o --force
 echo "IsoQuant $name: $SECONDS s"

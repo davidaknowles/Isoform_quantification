@@ -19,7 +19,7 @@ mkdir -p $B/bam
 out=$B/bam/$name.bam
 [ -s $out ] && { echo "$out exists"; exit 0; }
 SECONDS=0
-zcat ${reads//,/ } | minimap2 -ax map-ont --eqx -N 100 -t 16 $CDNA - 2> $B/bam/$name.minimap2.log \
+zcat ${reads//,/ } | minimap2 -ax $MM_PRESET --eqx -N 100 -t 16 $CDNA - 2> $B/bam/$name.minimap2.log \
   | samtools view -@ 4 -b -o $out.tmp -
 mv $out.tmp $out
 echo "align $name: $SECONDS s"

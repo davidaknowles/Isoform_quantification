@@ -16,7 +16,8 @@ Long-read counts are molecule counts, so their TPM is count / total * 1e6 (no le
 as for JOLI's molar fractions); tools that report TPM (lr-kallisto, NanoCount, miniQuant, MPAQT)
 use their own.
 
-Run: ~/venv/joli/bin/python analyses/baselines/collect.py [baselines_dir]
+Run: ~/venv/joli/bin/python analyses/baselines/collect.py [baselines_dir] [sgnex | lrgasp]
+    lrgasp: WTC11 and H1 replicates 1-3, PacBio and CapTrap columns
 """
 
 import sys
@@ -26,8 +27,9 @@ import numpy as np
 import pandas as pd
 
 SGNEX = Path("/gpfs/commons/groups/knowles_lab/daknowles/JOLI/sgnex")
-REPS = [("H9", 2), ("H9", 3), ("H9", 4), ("HEYA8", 1), ("HEYA8", 2), ("HEYA8", 3)]
-LR = ["directcDNA", "cDNA"]
+DATASETS = {"sgnex": ([("H9", 2), ("H9", 3), ("H9", 4), ("HEYA8", 1), ("HEYA8", 2), ("HEYA8", 3)], ["directcDNA", "cDNA"]),
+            "lrgasp": ([(c, r) for c in ("WTC11", "H1") for r in (1, 2, 3)], ["PacBio", "CapTrap"])}
+REPS, LR = DATASETS["sgnex"]
 
 
 def fasta_names(path):
@@ -89,7 +91,9 @@ def read_mpaqt(p):
     return df[col].astype(float)
 
 
-def main(bdir=SGNEX / "baselines"):
+def main(bdir=SGNEX / "baselines", dataset="sgnex"):
+    global REPS, LR
+    REPS, LR = DATASETS[dataset]
     bdir = Path(bdir)
     names = fasta_names(SGNEX / "ref" / "hg38_sequins_SIRV_ERCCs_longSIRVs_cdna.fa")
     (bdir / "quant").mkdir(exist_ok=True)
@@ -126,4 +130,4 @@ def main(bdir=SGNEX / "baselines"):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:2])
+    main(*sys.argv[1:3])

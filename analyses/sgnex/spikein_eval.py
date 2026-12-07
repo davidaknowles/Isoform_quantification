@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-MIXES = {"H9": ["sirv4"], "HEYA8": ["sequinA_v2", "sirv_E2"]}
+MIXES = {"H9": ["sirv4"], "HEYA8": ["sequinA_v2", "sirv_E2"], "WTC11": ["sirv4"], "H1": ["sirv4"]}   # LRGASP: SIRV Set 4
 
 
 def score(est, truth):
