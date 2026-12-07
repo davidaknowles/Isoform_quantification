@@ -45,6 +45,7 @@ Done
 - Composition by gene-level deconvolution (`joli/deconv.py`: SS2 gene profiles from single-gene ECs, Allen MOp neurons added for cortex), fixed as read shares; estimated inside the EM it was not identified. Mouse brain: cortex 92% neuron, hippocampus 68%.
 - Convergence: monotone MM with fixed composition (read-share mixtures, SQUAREM safeguard); design_gene M-step 5× faster.
 - Mouse brain vs Joglekar 2024 single-cell LR truth: on genes with cell-type-specific isoform usage the joint consensus tracks Δψ (median r 0.67, sign agreement 0.81); absolute gene TV 0.15 vs 0.04 replicate noise (platform differences dominate).
+- Human brain: Allen human cortex SMART-seq v4 nuclei (default cingulate + motor cortex subclass groups) + 9 ENCODE DLPFC PacBio libraries, scored against Hardwick 2022 SnISOr-Seq frontal cortex (PacBio + ONT, two donors). The truth's donors disagree on absolute isoform fractions more than cell classes differ (sample effects, post-mortem RNA quality), so only differential usage is scored: consensus Δψ r 0.15 on either donor, against a replicate ceiling of 0.18 / 0.45; the SR weight does not matter (0.03–3); frontal areas beat all six areas (0.13). A qualitative replication of mouse, weaker.
 - Mouse-brain default short reads: Allen SMART-seq v4 neurons (VISp, HIP; glutamatergic and GABAergic, 300 cells each) replace the few Tabula Muris Senis cortex / hippocampus neurons; glia stay Tabula Muris Senis. With score-weighted long reads, consensus Δψ r 0.646 → 0.674, sign agreement 0.80 → 0.85, neuron Δψ r cortex 0.53 → 0.71 (joint); hippocampus composition 90% neuron (was 68%, with 16% microglia).
 - SR weight: strong shrinkage + low SR weight improves absolute TV but loses the truth's cell-type differences; SR carries that signal. Held-out bulk LR (thinned molecules, a whole region, or donors) does not select the weight the truth prefers (0.1–0.3).
 - PBMC check (Ding Smart-seq2 + label-free bulk Kinnex predicting held-out cell-type Kinnex): no variant beats a pooled bulk LR profile; the labelled ceiling is only +0.0006 nats per molecule within gene.
@@ -54,7 +55,7 @@ Open
 - Bulk LR (PBMC Kinnex, heart) shows little cell-type isoform signal beyond the pooled tissue profile; only the mouse-brain truth confirms the joint model's cell-type isoform differences. Need more tissues with single-cell LR truth (human brain, other ScISOr-Seq/SnISOr-Seq sets).
 - SR weight criterion: one single-cell truth replicate (Joglekar M1) picks weight 1, within 0.005 of the best on M2 (with Allen neurons too); weights 0.3–1 equivalent on Δψ, low weights better on absolute TV; default 0.3. Needs truth replicates, so not available for most tissues; a combined SR + LR held-out likelihood remains open.
 - Leave-one-region-out for cortex; striatum and cerebellum predictions (no bulk LR).
-- Allen human cortex (data use agreement unconfirmed); more Tabula Sapiens tissues.
+- More Tabula Sapiens tissues.
 
 ## Engineering
 
@@ -68,7 +69,6 @@ Open
 
 ## Next, in order
 
-1. More single-cell LR truth for the atlas (human brain, other tissues), so the atlas result does not rest on mouse brain alone.
-2. Same-cell SR + LR: CAST/EiJ nuclei (strain-aware reference); variational inference for uncertainty.
-3. Baselines on WTC11 SIRV-4; striatum / cerebellum predictions and cortex leave-one-region-out.
-4. Paper figures and writing.
+1. Same-cell SR + LR: CAST/EiJ nuclei (strain-aware reference); variational inference for uncertainty.
+2. Baselines on WTC11 SIRV-4; striatum / cerebellum predictions and cortex leave-one-region-out.
+3. Paper figures and writing.

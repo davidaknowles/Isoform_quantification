@@ -1,7 +1,8 @@
 """
 Human-brain atlas fits: the mouse-brain fit (analyses/mouse_brain/fit.py: SR gene profiles, LR_bulk, joint design_gene
 with bulk long-read libraries as mixtures over cell classes) with the human cortex classes of make_groups.py. One
-region (Cortex): Allen SMART-seq v4 subclass groups pooled over six areas are short-read units of their class, and the
+region (Cortex): Allen SMART-seq v4 subclass groups (default: cingulate and motor cortex nuclei, make_groups.py) are
+short-read units of their class, and the
 ENCODE dorsolateral prefrontal cortex PacBio libraries are mixtures over the classes.
 
 Run: python analyses/human_brain/fit.py <libraries.pkl> <out_dir> [ct_sd] [composition.tsv | -] [key=value ...]

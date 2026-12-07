@@ -11,7 +11,10 @@ on disk. Subclass groups enter the fit as short-read units of their class (the a
 Writes <out_dir>/sr/groups.tsv (group, region, cell_class, age, n_cells) and cells.tsv (group, cell, FASTQ directory
 for analyses/mouse_brain/sr_group.sh).
 
-With an area list (comma-separated region_label values, e.g. CgG,M1lm,M1ul), only nuclei of those areas are used.
+With an area list (comma-separated region_label values), only nuclei of those areas are used. Default for the atlas:
+CgG,M1lm,M1ul (cingulate and motor cortex, the sampled areas nearest the DLPFC bulk long reads; better differential
+isoform usage against the frontal-cortex truth than all six areas), with the all-area endothelial group added (too
+few endothelial nuclei in those areas).
 
 Run: python analyses/human_brain/make_groups.py <metadata.csv> <data_dir (one directory of FASTQs per nucleus)> <out_dir> [areas]
 """
