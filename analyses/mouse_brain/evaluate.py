@@ -124,8 +124,8 @@ def diu(tpm, truth, gene, rep="all"):
                 de = (epsi[cls][n] - num / cnt.replace(0, np.nan)).reindex(dt.index)
                 keep = de.notna()
                 top = dt[keep].abs().groupby(gs[keep]).idxmax()
-                agree = float((np.sign(de[top]) == np.sign(dt[top])).mean()) if len(top) else np.nan
-                r = float(np.corrcoef(de[keep], dt[keep])[0, 1]) if keep.sum() > 2 and de[keep].std() > 0 else 0.0
+                agree = float((np.sign(de[top].round(9)) == np.sign(dt[top])).mean()) if len(top) else np.nan
+                r = float(np.corrcoef(de[keep], dt[keep])[0, 1]) if keep.sum() > 2 and de[keep].std() > 1e-9 else 0.0
                 rows.append({"region": region, "cell_class": cls, "estimate": n, "dpsi_pearson": r,
                              "sign_agree": agree, "genes": int(gs[keep].nunique())})
     return pd.DataFrame(rows)
