@@ -14,7 +14,7 @@ Done
 
 Open
 - Mixed results on SIRV-4 when SR is added. SR fragment G/C model implemented (optional): strong, reproducible G/C curve but little change in isoform fractions; salmon's full bias correction does no better. SR isoform error is fragment ambiguity, not bias.
-- Baselines on SG-NEx spike-ins done (oarfish, lr-kallisto, NanoCount, IsoQuant, miniQuant; MPAQT failed): joint JOLI best on sequins, second to oarfish's truncation model on SIRVs; JOLI's LR read-end model loses to oarfish's truncation model. Read-end gap closed: alignment-score weights (AS ≥ 0.95 best, exp(-gap/5), gap bin in the EC key) make ONT direct cDNA match or beat oarfish's truncation model, and the joint fit beats it on SIRV E2 (0.114 vs 0.118) and sequins (0.063 vs 0.070); SIRV-4 joint 0.143 vs 0.141. Carried into the single-cell and atlas molecule files: the SR gain on same-cell data holds (IGVF unchanged, SCOTCH smaller but positive at every depth); neutral on the mouse-brain atlas. LRGASP PacBio (WTC11, H1, poly(A) and CapTrap, SIRV Set 4): JOLI, oarfish+trunc and IsoQuant tie on isoform fractions; IsoQuant and lr-kallisto spread less in abundance across SIRV genes (SD 1.1 vs 1.6 on PacBio), a gene-level gap for JOLI.
+- Baselines on SG-NEx spike-ins done (oarfish, lr-kallisto, NanoCount, IsoQuant, miniQuant; MPAQT failed): joint JOLI best on sequins, second to oarfish's truncation model on SIRVs; JOLI's LR read-end model loses to oarfish's truncation model. Read-end gap closed: alignment-score weights (AS ≥ 0.95 best, exp(-gap/5), gap bin in the EC key) make ONT direct cDNA match or beat oarfish's truncation model, and the joint fit beats it on SIRV E2 (0.114 vs 0.118) and sequins (0.063 vs 0.070); SIRV-4 joint 0.143 vs 0.141. Carried into the single-cell and atlas molecule files: the SR gain on same-cell data holds (IGVF unchanged, SCOTCH smaller but positive at every depth); neutral on the mouse-brain atlas. LRGASP PacBio (WTC11, H1, poly(A) and CapTrap, SIRV Set 4): JOLI, oarfish+trunc and IsoQuant tie on isoform fractions; abundance also equivalent once two size-selected-out SIRVs (161, 189 nt, no reads) are excluded (SD of log abundance PacBio 1.08–1.18 JOLI, 1.07–1.11 IsoQuant, 0.98–1.09 lr-kallisto).
 - Empirical Bayes prior across samples (variational inference in place of plug-in Dirichlet).
 
 ## 2. Single cell: Parse SR + 10x Kinnex LR (PBMC, different donors)
@@ -70,5 +70,5 @@ Open
 ## Next, in order
 
 1. Same-cell SR + LR: CAST/EiJ nuclei (strain-aware reference); variational inference for uncertainty.
-2. Gene-level abundance gap on PacBio spike-ins (IsoQuant SD 1.1 vs JOLI 1.6); striatum / cerebellum predictions and cortex leave-one-region-out.
+2. Striatum / cerebellum predictions and cortex leave-one-region-out.
 3. Paper figures and writing.
