@@ -31,14 +31,14 @@ from scipy.special import digamma, logsumexp, softmax
 
 def gene_problems(em, gene_of, genes):
     """
-    {gene: [(counts (E,), C (E, T_g), b (T_g,)) per library], tx (T_g,)} for the given genes of a fitted JointEM
-    (bias weights at their fitted values). gene_of: (T_full,) gene label per transcript; libraries with no reads in a
-    gene are left out of that gene's problem.
+    {gene: {"tx": (T_g,), "libs": [(counts (E,), C (E, T_g), b (T_g,)) per library], "lib": [library index]}} for
+    the given genes of a fitted JointEM (bias weights at their fitted values). gene_of: (T_full,) gene label per
+    transcript; libraries with no reads in a gene are left out of that gene's problem ("lib" names those kept).
     """
     gene_of = np.asarray(gene_of)
     tx_of = {g: np.flatnonzero(gene_of == g) for g in genes}
-    out = {g: {"tx": tx_of[g], "libs": []} for g in genes}
-    for fl in em.libs:
+    out = {g: {"tx": tx_of[g], "libs": [], "lib": []} for g in genes}
+    for li, fl in enumerate(em.libs):
         gl = gene_of[fl.tx]
         start = fl.ec_ptr[:-1]
         size = np.diff(fl.ec_ptr)
@@ -57,6 +57,7 @@ def gene_problems(em, gene_of, genes):
                 for j in range(fl.ec_ptr[e], fl.ec_ptr[e + 1]):
                     C[r, pos[fl.tx[j]]] += fl.c[j]
             out[g]["libs"].append((fl.counts[ecs].astype(np.float64), C, fl.b[tx_of[g]].astype(np.float64)))
+            out[g]["lib"].append(li)
     return {g: p for g, p in out.items() if p["libs"]}
 
 
@@ -102,22 +103,24 @@ def _mode(libs, prior, eta0=None, weights=None):
     return r.x
 
 
-def _hessian(eta, libs, prior, h=1e-5):
+def _hessian(eta, libs, prior, h=1e-5, weights=None):
     T = len(eta)
     H = np.zeros((T, T))
     for j in range(T):
         e1, e2 = eta.copy(), eta.copy()
         e1[j] += h
         e2[j] -= h
-        H[:, j] = (log_post(e1, libs, prior)[1] - log_post(e2, libs, prior)[1]) / (2 * h)
+        H[:, j] = (log_post(e1, libs, prior, weights)[1] - log_post(e2, libs, prior, weights)[1]) / (2 * h)
     return -(H + H.T) / 2
 
 
 # ------------------------------------------------------------------ approximations
 
-def laplace(libs, prior, n=2000, seed=0):
-    eta = _mode(libs, prior)
-    H = _hessian(eta, libs, prior)
+def laplace(libs, prior, n=2000, seed=0, weights=None):
+    """Logistic-normal N(eta_hat, H^-1); weights (per library, scalars or per-EC arrays) temper each library's
+    likelihood (a power posterior: counts multiplied by the weight)."""
+    eta = _mode(libs, prior, weights=weights)
+    H = _hessian(eta, libs, prior, weights=weights)
     w, V = np.linalg.eigh(H)
     cov = (V / np.maximum(w, 1e-8)) @ V.T
     rng = np.random.default_rng(seed)
@@ -216,3 +219,81 @@ def bootstrap(libs, prior, n=200, seed=0):
         wts = [rng.gamma(cnt, 1.0) / np.maximum(cnt, 1e-300) for cnt, _, _ in libs]
         out.append(softmax(_mode(libs, prior, eta0=eta0, weights=wts)))
     return np.array(out)
+
+
+# ------------------------------------------------------------------ hierarchical logistic normal
+
+def log_post_hier(x, libs, prior, tau, weights=None):
+    """
+    Libraries with their own within-gene profiles around a shared one: theta_l = softmax(eta + delta_l), centred
+    delta_l ~ N(0, tau^2 I), prior on softmax(eta) as in log_post. x = (eta, delta_1, ..., delta_L), length T (L + 1).
+    Returns the log joint density (normalised in delta, so comparable across tau) and its gradient.
+    """
+    L = len(libs)
+    T = libs[0][1].shape[1]
+    eta = x[:T]
+    D = x[T:].reshape(L, T)
+    g = np.zeros_like(x)
+    lp = 0.0
+    for l, lib in enumerate(libs):
+        z = eta + D[l]
+        th = softmax(z)
+        ll, gt = _ll_grad_theta(th, [lib], None if weights is None else [weights[l]])
+        gz = th * (gt - gt @ th)
+        lp += ll
+        g[:T] += gz
+        g[T + l * T:T + (l + 1) * T] += gz
+        dc = D[l] - D[l].mean()
+        lp += -0.5 * dc @ dc / tau ** 2 - 0.5 * (T - 1) * np.log(2 * np.pi * tau ** 2)
+        g[T + l * T:T + (l + 1) * T] += -dc / tau ** 2
+        m = D[l].mean()                                   # gauge of delta_l
+        lp += -0.5 * m * m
+        g[T + l * T:T + (l + 1) * T] += -m / T
+    lpe, ge = _prior_eta(eta, prior)
+    return lp + lpe, g + np.r_[ge, np.zeros(L * T)]
+
+
+def _prior_eta(eta, prior):
+    """Prior on softmax(eta) plus the softmax gauge (as in log_post, without likelihood)."""
+    theta = softmax(eta)
+    kind, par = prior
+    T = len(eta)
+    if kind == "dirichlet":
+        a = np.broadcast_to(par, (T,))
+        lp, g = a @ np.log(np.maximum(theta, 1e-300)), a - theta * a.sum()
+    else:
+        ec = eta - eta.mean()
+        lp, g = -0.5 * ec @ ec / par ** 2, -ec / par ** 2
+    m = eta.mean()
+    return lp - 0.5 * m * m, g - m / T
+
+
+def hier_laplace(libs, prior, tau, n=2000, seed=0, weights=None, return_evidence=False):
+    """
+    Laplace approximation of the hierarchical model: draws of the shared profile softmax(eta) from the eta block of
+    N(x_hat, H^-1), and optionally the Laplace log marginal likelihood (evidence) for choosing tau.
+    """
+    L = len(libs)
+    T = libs[0][1].shape[1]
+    f = lambda x: tuple(-v for v in log_post_hier(x, libs, prior, tau, weights))
+    x0 = np.r_[_mode(libs, prior, weights=weights), np.zeros(L * T)]
+    r = minimize(f, x0, jac=True, method="L-BFGS-B", options={"maxiter": 5000, "gtol": 1e-8})
+    x = r.x
+    d = len(x)
+    H = np.zeros((d, d))
+    h = 1e-5
+    for j in range(d):
+        e1, e2 = x.copy(), x.copy()
+        e1[j] += h
+        e2[j] -= h
+        H[:, j] = (log_post_hier(e1, libs, prior, tau, weights)[1] - log_post_hier(e2, libs, prior, tau, weights)[1]) / (2 * h)
+    H = -(H + H.T) / 2
+    w, V = np.linalg.eigh(H)
+    w = np.maximum(w, 1e-8)
+    cov = (V / w) @ V.T
+    rng = np.random.default_rng(seed)
+    draws = softmax(rng.multivariate_normal(x[:T], cov[:T, :T], size=n), axis=1)
+    if not return_evidence:
+        return draws
+    evidence = -r.fun + 0.5 * d * np.log(2 * np.pi) - 0.5 * np.log(w).sum()
+    return draws, evidence

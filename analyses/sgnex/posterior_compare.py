@@ -12,7 +12,11 @@ give a gene problem, and each method draws within-gene fractions:
 Writes {out_dir}/{cell}_rep{rep}_posterior.tsv.gz: model, prior, method, gene, transcript, truth psi, mean, sd, q05,
 q95 of the transcript's within-gene fraction.
 
-Run: python analyses/sgnex/posterior_compare.py <cell> <rep> <sgnex_dir> <out_dir>
+With "problems" as a fifth argument, only the gene problems of both fits are saved, to
+{out_dir}/{cell}_rep{rep}_problems.pkl ({model: {gene: problem}}, libraries of the joint fit: 0 SR, 1 direct cDNA,
+2 PCR cDNA), with the true within-gene fractions; the calibration experiments (posterior_calibrate.py) start from them.
+
+Run: python analyses/sgnex/posterior_compare.py <cell> <rep> <sgnex_dir> <out_dir> [problems]
 """
 
 import sys
@@ -42,7 +46,7 @@ def summarise(draws, model, prior, method, gene, tx_names, truth):
                          "truth": truth, "mean": draws.mean(axis=0), "sd": draws.std(axis=0), "q05": q05, "q95": q95})
 
 
-def main(cell, rep, sgnex_dir, out_dir):
+def main(cell, rep, sgnex_dir, out_dir, mode="compare"):
     d, out = Path(sgnex_dir), Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     stem = f"{cell}_rep{rep}"
@@ -80,6 +84,14 @@ def main(cell, rep, sgnex_dir, out_dir):
     fit_bias(em_j, trunc={1: models_lr[0], 2: models_lr[1]}, frag={0: fm}, n_outer=8)
     print(f"joint fit {time.time() - t0:.0f} s", flush=True)
 
+    if mode == "problems":
+        probs = {model: P.gene_problems(em, gene_of, genes) for model, em in [("LR", em_lr), ("SR+LR", em_j)]}
+        for pr in probs.values():
+            for g, prob in pr.items():
+                prob["names"] = names[prob["tx"]]
+                prob["truth"] = psi_true.reindex(prob["names"]).to_numpy()
+        pd.to_pickle(probs, out / f"{stem}_problems.pkl")
+        return
     rows = []
     for model, em in [("LR", em_lr), ("SR+LR", em_j)]:
         probs = P.gene_problems(em, gene_of, genes)
@@ -107,4 +119,4 @@ def main(cell, rep, sgnex_dir, out_dir):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])
