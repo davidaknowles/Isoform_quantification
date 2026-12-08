@@ -115,7 +115,7 @@ def main(cell, rep, sgnex_dir, out_dir, mode="compare"):
                 m = P.mcmc(rs, ("dirichlet", 1.0)) / b
                 rows.append(summarise(m / m.sum(axis=1, keepdims=True), model, "dirichlet_reads", "mcmc", g, tnames, tp))
                 rows.append(summarise(P.vb_dir(libs, 1.0), model, "dirichlet_reads", "vb_dir", g, tnames, tp))
-            print(f"{model} {g}: {len(tx)} isoforms, {sum(len(n) for n, _, _ in libs)} ECs ({time.time() - t0:.0f} s)",
+            print(f"{model} {g}: {len(tx)} isoforms, {sum(len(lib[0]) for lib in libs)} ECs ({time.time() - t0:.0f} s)",
                   flush=True)
     pd.concat(rows, ignore_index=True).to_csv(out / f"{stem}_posterior.tsv.gz", sep="\t", index=False,
                                               float_format="%.5g")
