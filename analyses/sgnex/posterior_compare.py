@@ -9,6 +9,8 @@ give a gene problem, and each method draws within-gene fractions:
     prior logistic normal s=3: mcmc (reference), laplace, advi
     long reads only:           vb_dir (mean-field Dirichlet on read shares) and its reference mcmc_phi (MCMC with the
                                same Dirichlet(1) prior on read shares)
+Gene problems are conditional on the fit's other transcripts (joli.posterior), so the joint fit's shared gene totals
+are kept.
 Writes {out_dir}/{cell}_rep{rep}_posterior.tsv.gz: model, prior, method, gene, transcript, truth psi, mean, sd, q05,
 q95 of the transcript's within-gene fraction.
 
@@ -69,7 +71,7 @@ def main(cell, rep, sgnex_dir, out_dir, mode="compare"):
         del raw
     t0 = time.time()
     em_lr = JointEM([libs_lr[0]], units=[0])
-    fit_bias(em_lr, trunc={0: models_lr[0]}, n_outer=8)
+    res_lr = fit_bias(em_lr, trunc={0: models_lr[0]}, n_outer=8)
     print(f"LR fit {time.time() - t0:.0f} s", flush=True)
     fdir = d / "sr_fragments" / f"{stem}_Illumina"
     frag_init = FragmentModel(tx_len)
@@ -81,11 +83,12 @@ def main(cell, rep, sgnex_dir, out_dir, mode="compare"):
     fm.pf = frag_init.pf.copy()
     t0 = time.time()
     # the long-read models were updated by the LR fit; the joint fit refits them from there
-    fit_bias(em_j, trunc={1: models_lr[0], 2: models_lr[1]}, frag={0: fm}, n_outer=8)
+    res_j = fit_bias(em_j, trunc={1: models_lr[0], 2: models_lr[1]}, frag={0: fm}, n_outer=8)
     print(f"joint fit {time.time() - t0:.0f} s", flush=True)
 
     if mode == "problems":
-        probs = {model: P.gene_problems(em, gene_of, genes) for model, em in [("LR", em_lr), ("SR+LR", em_j)]}
+        probs = {model: P.gene_problems(em, gene_of, genes, theta=res.theta[0])
+                 for model, em, res in [("LR", em_lr, res_lr), ("SR+LR", em_j, res_j)]}
         for pr in probs.values():
             for g, prob in pr.items():
                 prob["names"] = names[prob["tx"]]
@@ -93,8 +96,8 @@ def main(cell, rep, sgnex_dir, out_dir, mode="compare"):
         pd.to_pickle(probs, out / f"{stem}_problems.pkl")
         return
     rows = []
-    for model, em in [("LR", em_lr), ("SR+LR", em_j)]:
-        probs = P.gene_problems(em, gene_of, genes)
+    for model, em, res in [("LR", em_lr, res_lr), ("SR+LR", em_j, res_j)]:
+        probs = P.gene_problems(em, gene_of, genes, theta=res.theta[0])
         for g, prob in probs.items():
             tx = prob["tx"]
             tnames = names[tx]
@@ -108,7 +111,7 @@ def main(cell, rep, sgnex_dir, out_dir, mode="compare"):
                     rows.append(summarise(P.bootstrap(libs, prior), model, pname, "bootstrap", g, tnames, tp))
             if model == "LR":
                 b = libs[0][2]
-                rs = [(libs[0][0], libs[0][1] / b, np.ones_like(b))]
+                rs = [(libs[0][0], libs[0][1] / b, np.ones_like(b))]      # factorised read-share problem
                 m = P.mcmc(rs, ("dirichlet", 1.0)) / b
                 rows.append(summarise(m / m.sum(axis=1, keepdims=True), model, "dirichlet_reads", "mcmc", g, tnames, tp))
                 rows.append(summarise(P.vb_dir(libs, 1.0), model, "dirichlet_reads", "vb_dir", g, tnames, tp))

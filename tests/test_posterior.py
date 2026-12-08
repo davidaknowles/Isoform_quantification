@@ -37,3 +37,33 @@ def test_laplace_matches_mcmc_and_vb_dir_underestimates():
     ref = P.mcmc([(n, C / b, np.ones(4))], prior) / b
     ref /= ref.sum(axis=1, keepdims=True)
     assert (P.vb_dir(libs, 1.0).std(0) < 0.85 * ref.std(0)).all()
+
+
+def test_conditional_problem_matches_joint_fit():
+    """The mode of a conditional gene problem reproduces the joint fit's within-gene fractions (shared gene
+    totals carry short-read information); the factorised problem (library-specific gene totals) does not."""
+    from joli.joint import JointEM, Library
+    from test_joint import SHARED, simulate_tcc
+    rng = np.random.default_rng(3)
+    genes = np.repeat(np.arange(40), 4)
+    T = len(genes)
+    theta = rng.dirichlet(np.full(T, 0.5))
+    eff_len = rng.uniform(300, 4000, size=T)
+    sr = Library("sr", simulate_tcc(theta, eff_len, genes, rng, 20000, 1 - SHARED / eff_len), b=eff_len, platform="short")
+    lr = Library("lr", simulate_tcc(theta, np.ones(T), genes, rng, 1500, 0.5), b=np.ones(T), platform="long")
+    em = JointEM([sr, lr], units=[0, 0])
+    th = em.run(max_iter=20000, rel_tol=1e-6, zero_below=None).theta[0]
+    prior = ("dirichlet", 1e-6)
+    gs = list(range(10))
+    cond = P.gene_problems(em, genes, gs, theta=th)
+    fact = P.gene_problems(em, genes, gs)
+    d_cond, d_fact = [], []
+    for g in gs:
+        tx = np.flatnonzero(genes == g)
+        psi = th[tx] / th[tx].sum()
+        if len(cond[g]["libs"]) < 2:
+            continue
+        d_cond.append(np.abs(P.softmax(P._mode(cond[g]["libs"], prior)) - psi).max())
+        d_fact.append(np.abs(P.softmax(P._mode(fact[g]["libs"], prior)) - psi).max())
+    assert max(d_cond) < 0.01
+    assert max(d_fact) > 3 * max(d_cond)

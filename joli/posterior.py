@@ -9,6 +9,15 @@ log-likelihood
 gene totals being a separate parameter per library that factors out. theta = softmax(eta), eta in R^T, with a
 N(0, 1) penalty on mean(eta) that fixes the softmax gauge without changing theta.
 
+Conditional problems (gene_problems with the fit's theta): with several libraries sharing a profile, the joint
+model shares gene totals across libraries too, which carries short-read information into within-gene fractions; the
+factorised problem above drops it (it is the model with library-specific gene totals). Conditioning on the fitted
+abundances of all other transcripts keeps it: theta = exp(eta) are the gene's absolute molar abundances and
+    ll(theta) = sum_l [ sum_e n_le log(C_le . theta) - N_l log(b_l . theta + R_l) ],
+R_l = sum over other transcripts of theta_hat_t b_lt and N_l the library's total count (all genes). The prior applies
+to the within-gene fractions softmax(eta); the gene total has a flat prior (no gauge). Libraries are then
+(n, C, b, R, theta_hat_g, N) tuples.
+
 Priors on theta:
     dirichlet(alpha)      log p = sum_t alpha_t log theta_t     (alpha = 1: uniform on the simplex)
     logistic_normal(s)    eta_t ~ N(0, s^2) independently (eta centred), a log-normal prior as in JOLI's design prior
@@ -29,11 +38,13 @@ from scipy.special import digamma, logsumexp, softmax
 
 # ------------------------------------------------------------------ problems
 
-def gene_problems(em, gene_of, genes):
+def gene_problems(em, gene_of, genes, theta=None):
     """
     {gene: {"tx": (T_g,), "libs": [(counts (E,), C (E, T_g), b (T_g,)) per library], "lib": [library index]}} for
     the given genes of a fitted JointEM (bias weights at their fitted values). gene_of: (T_full,) gene label per
     transcript; libraries with no reads in a gene are left out of that gene's problem ("lib" names those kept).
+    With theta (T_full,), the fitted abundances of a one-unit fit, the problems are conditional (module doc): each
+    library tuple also carries R_l and the gene's fitted abundances.
     """
     gene_of = np.asarray(gene_of)
     tx_of = {g: np.flatnonzero(gene_of == g) for g in genes}
@@ -56,26 +67,60 @@ def gene_problems(em, gene_of, genes):
             for r, e in enumerate(ecs):
                 for j in range(fl.ec_ptr[e], fl.ec_ptr[e + 1]):
                     C[r, pos[fl.tx[j]]] += fl.c[j]
-            out[g]["libs"].append((fl.counts[ecs].astype(np.float64), C, fl.b[tx_of[g]].astype(np.float64)))
+            bg = fl.b[tx_of[g]].astype(np.float64)
+            item = (fl.counts[ecs].astype(np.float64), C, bg)
+            if theta is not None:
+                th = np.asarray(theta, dtype=np.float64)
+                R = float(th @ fl.b) - float(th[tx_of[g]] @ bg)
+                item = item + (R, th[tx_of[g]].copy(), float(fl.counts.sum()))
+            out[g]["libs"].append(item)
             out[g]["lib"].append(li)
     return {g: p for g, p in out.items() if p["libs"]}
 
 
 # ------------------------------------------------------------------ densities
 
+def _cond(libs):
+    return len(libs) > 0 and len(libs[0]) == 6
+
+
 def _ll_grad_theta(theta, libs, weights=None):
     ll, g = 0.0, np.zeros_like(theta)
-    for i, (n, C, b) in enumerate(libs):
+    for i, lib in enumerate(libs):
+        n, C, b = lib[:3]
         w = n if weights is None else n * weights[i]
+        if len(lib) == 6:          # conditional: the library's whole count (other genes' reads reweighted alike
+            R = lib[3]             # only by a scalar weight) times the normaliser
+            Nl = lib[5] + w.sum() - n.sum() if weights is None or np.ndim(weights[i]) else lib[5] * weights[i]
+        else:
+            R, Nl = 0.0, w.sum()
         d = C @ theta
         ok = d > 0
-        ll += w[ok] @ np.log(d[ok]) - w.sum() * np.log(b @ theta)
-        g += C[ok].T @ (w[ok] / d[ok]) - w.sum() * b / (b @ theta)
+        z = b @ theta + R
+        ll += w[ok] @ np.log(d[ok]) - Nl * np.log(z)
+        g += C[ok].T @ (w[ok] / d[ok]) - Nl * b / z
     return ll, g
+
+
+def _prior_psi(eta, prior):
+    """Prior on the within-gene fractions softmax(eta), and its gradient in eta (no gauge term)."""
+    psi = softmax(eta)
+    kind, par = prior
+    T = len(eta)
+    if kind == "dirichlet":
+        a = np.broadcast_to(par, (T,))
+        return a @ np.log(np.maximum(psi, 1e-300)), a - psi * a.sum()
+    ec = eta - eta.mean()
+    return -0.5 * ec @ ec / par ** 2, -ec / par ** 2
 
 
 def log_post(eta, libs, prior, weights=None):
     """Log posterior (up to a constant) and gradient in eta."""
+    if _cond(libs):
+        theta = np.exp(eta)
+        ll, g_theta = _ll_grad_theta(theta, libs, weights)
+        lp, g = _prior_psi(eta, prior)
+        return ll + lp, theta * g_theta + g
     theta = softmax(eta)
     ll, g_theta = _ll_grad_theta(theta, libs, weights)
     lp, g_eta = ll, theta * (g_theta - g_theta @ theta)          # chain rule through softmax
@@ -97,7 +142,8 @@ def log_post(eta, libs, prior, weights=None):
 
 def _mode(libs, prior, eta0=None, weights=None):
     T = libs[0][1].shape[1]
-    eta0 = np.zeros(T) if eta0 is None else eta0
+    if eta0 is None:
+        eta0 = np.log(np.maximum(libs[0][4], 1e-12 * libs[0][4].max() + 1e-300)) if _cond(libs) else np.zeros(T)
     f = lambda e: tuple(-x for x in log_post(e, libs, prior, weights))
     r = minimize(f, eta0, jac=True, method="L-BFGS-B", options={"maxiter": 2000, "gtol": 1e-8})
     return r.x
@@ -191,7 +237,7 @@ def vb_dir(libs, alpha=1.0, n=2000, iters=2000, tol=1e-8, seed=0):
     """Mean-field Dirichlet VB on read shares (single library); draws converted to molar fractions theta ∝ phi / b."""
     if len(libs) != 1:
         raise ValueError("vb_dir is for single-library problems")
-    cnt, C, b = libs[0]
+    cnt, C, b = libs[0][:3]   # one library: the factorised problem is exact
     K = C / b                                                   # likelihood in read shares
     T = C.shape[1]
     a = np.full(T, float(alpha)) + cnt.sum() / T
@@ -216,7 +262,7 @@ def bootstrap(libs, prior, n=200, seed=0):
     eta0 = _mode(libs, prior)
     out = []
     for _ in range(n):
-        wts = [rng.gamma(cnt, 1.0) / np.maximum(cnt, 1e-300) for cnt, _, _ in libs]
+        wts = [rng.gamma(lib[0], 1.0) / np.maximum(lib[0], 1e-300) for lib in libs]
         out.append(softmax(_mode(libs, prior, eta0=eta0, weights=wts)))
     return np.array(out)
 
@@ -235,21 +281,22 @@ def log_post_hier(x, libs, prior, tau, weights=None):
     D = x[T:].reshape(L, T)
     g = np.zeros_like(x)
     lp = 0.0
+    cond = _cond(libs)
     for l, lib in enumerate(libs):
         z = eta + D[l]
-        th = softmax(z)
+        th = np.exp(z) if cond else softmax(z)
         ll, gt = _ll_grad_theta(th, [lib], None if weights is None else [weights[l]])
-        gz = th * (gt - gt @ th)
+        gz = th * gt if cond else th * (gt - gt @ th)
         lp += ll
         g[:T] += gz
         g[T + l * T:T + (l + 1) * T] += gz
         dc = D[l] - D[l].mean()
         lp += -0.5 * dc @ dc / tau ** 2 - 0.5 * (T - 1) * np.log(2 * np.pi * tau ** 2)
         g[T + l * T:T + (l + 1) * T] += -dc / tau ** 2
-        m = D[l].mean()                                   # gauge of delta_l
-        lp += -0.5 * m * m
-        g[T + l * T:T + (l + 1) * T] += -m / T
-    lpe, ge = _prior_eta(eta, prior)
+        m = D[l].mean()                                   # delta_l centred: library profiles share gene totals
+        lp += -0.5 * m * m / 0.01 ** 2
+        g[T + l * T:T + (l + 1) * T] += -m / T / 0.01 ** 2
+    lpe, ge = _prior_psi(eta, prior) if cond else _prior_eta(eta, prior)
     return lp + lpe, g + np.r_[ge, np.zeros(L * T)]
 
 
