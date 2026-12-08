@@ -8,6 +8,8 @@ Settings (logistic-normal Laplace posteriors, Dirichlet(1) prior on the shared w
   hier_tau            hierarchical logistic normal: each library (SR, direct cDNA, PCR cDNA) has its own within-gene
                       logits eta + delta_l, delta_l ~ N(0, tau^2); the shared profile's posterior
   hier_eb             tau chosen per replicate by the Laplace evidence summed over its genes (grid TAUS)
+  hiert_tau, hiert_eb the same with Student-t deviations (NU degrees of freedom): heavy tails for the few transcripts
+                      (near-zero isoforms) on which libraries disagree by many log units
 Per setting and spike-in mix: replicate calibration (median over replicate pairs and transcripts of |mean_i −
 mean_j| / sqrt(sd_i^2 + sd_j^2); 0.67 for a calibrated posterior and replicates differing by read sampling only),
 coverage of the true fraction by the 90% interval, median interval width, and gene TV of the posterior mean against
@@ -29,7 +31,9 @@ from joli import posterior as P
 
 PRIOR = ("dirichlet", 1.0)
 WEIGHTS = [1.0, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01]
-TAUS = [0.05, 0.1, 0.2, 0.3, 0.5, 1.0]
+TAUS = [0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.0, 3.0]
+NU = 3.0
+DEVS = {"hier": None, "hiert": NU}
 
 
 def row(draws, setting, cell, rep, g, prob):
@@ -53,18 +57,21 @@ def main(pdir):
                 rows.append(row(P.laplace(libs, PRIOR, weights=wts), f"temper_{w:g}", cell, rep, g, prob))
             if len(libs) < 2:
                 continue
-            for tau in TAUS:
-                d, e = P.hier_laplace(libs, PRIOR, tau, return_evidence=True)
-                rows.append(row(d, f"hier_{tau:g}", cell, rep, g, prob))
-                ev.append({"cell": cell, "rep": rep, "gene": g, "tau": tau, "evidence": e})
+            for dev, nu in DEVS.items():
+                for tau in TAUS:
+                    d, e = P.hier_laplace(libs, PRIOR, tau, return_evidence=True, nu=nu)
+                    rows.append(row(d, f"{dev}_{tau:g}", cell, rep, g, prob))
+                    ev.append({"dev": dev, "cell": cell, "rep": rep, "gene": g, "tau": tau, "evidence": e})
         print(f.name, flush=True)
     r = pd.concat(rows, ignore_index=True)
     ev = pd.DataFrame(ev)
-    best = ev.groupby(["cell", "rep", "tau"]).evidence.sum().reset_index()
-    best = best.loc[best.groupby(["cell", "rep"]).evidence.idxmax()]
-    print("tau chosen by evidence per replicate:\n" + best[["cell", "rep", "tau"]].to_string(index=False))
-    eb = [r[(r.setting == f"hier_{t:g}") & (r.cell == c) & (r.rep == rp)].assign(setting="hier_eb")
-          for c, rp, t in best[["cell", "rep", "tau"]].itertuples(index=False)]
+    best = ev.groupby(["dev", "cell", "rep", "tau"]).evidence.sum().reset_index()
+    print("evidence by tau (summed over genes):\n" + best.pivot_table(index=["dev", "cell", "rep"], columns="tau",
+                                                                    values="evidence").round(0).to_string())
+    best = best.loc[best.groupby(["dev", "cell", "rep"]).evidence.idxmax()]
+    print("tau chosen by evidence per replicate:\n" + best[["dev", "cell", "rep", "tau"]].to_string(index=False))
+    eb = [r[(r.setting == f"{dv}_{t:g}") & (r.cell == c) & (r.rep == rp)].assign(setting=f"{dv}_eb")
+          for dv, c, rp, t in best[["dev", "cell", "rep", "tau"]].itertuples(index=False)]
     r = pd.concat([r] + eb, ignore_index=True)
     r["mix"] = np.where(r.cell == "H9", "SIRV-4", np.where(r.gene.str.startswith("SIRV"), "SIRV E2", "sequins"))
     r.to_csv(pdir / "calibration_settings.tsv", sep="\t", index=False, float_format="%.5g")
@@ -82,7 +89,8 @@ def main(pdir):
                     "coverage": ((d.truth >= d.q05) & (d.truth <= d.q95)).mean(),
                     "width": (d.q95 - d.q05).median(), "gene_tv": psi.median()})
     o = pd.DataFrame(out)
-    order = ["LR"] + [f"temper_{w:g}" for w in WEIGHTS] + [f"hier_{t:g}" for t in TAUS] + ["hier_eb"]
+    order = ["LR"] + [f"temper_{w:g}" for w in WEIGHTS] + [f"{dv}_{t:g}" for dv in DEVS for t in TAUS] + \
+        [f"{dv}_eb" for dv in DEVS]
     o["setting"] = pd.Categorical(o.setting, categories=order)
     pd.set_option("display.width", 220)
     print(o.pivot_table(index="setting", columns="mix", values=["replicate_z", "coverage", "width", "gene_tv"],

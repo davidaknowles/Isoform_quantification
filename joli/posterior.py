@@ -33,7 +33,7 @@ Every method returns draws of theta, (S, T).
 
 import numpy as np
 from scipy.optimize import minimize
-from scipy.special import digamma, logsumexp, softmax
+from scipy.special import digamma, gammaln, logsumexp, softmax
 
 
 # ------------------------------------------------------------------ problems
@@ -269,8 +269,12 @@ def bootstrap(libs, prior, n=200, seed=0):
 
 # ------------------------------------------------------------------ hierarchical logistic normal
 
-def log_post_hier(x, libs, prior, tau, weights=None):
+def log_post_hier(x, libs, prior, tau, weights=None, nu=None):
     """
+    nu: None for Gaussian deviations; a number for Student-t deviations (experimental: the t log density is not
+    concave beyond |delta| = sqrt(nu) tau, so hier_laplace's Hessian can be indefinite) with nu degrees of freedom and scale tau on
+    every component of delta_l (heavy tails absorb the few transcripts on which libraries disagree by many log units,
+    e.g. near-zero isoforms), normalised per component so the evidence can compare tau.
     Libraries with their own within-gene profiles around a shared one: theta_l = softmax(eta + delta_l), centred
     delta_l ~ N(0, tau^2 I), prior on softmax(eta) as in log_post. x = (eta, delta_1, ..., delta_L), length T (L + 1).
     Returns the log joint density (normalised in delta, so comparable across tau) and its gradient.
@@ -291,8 +295,15 @@ def log_post_hier(x, libs, prior, tau, weights=None):
         g[:T] += gz
         g[T + l * T:T + (l + 1) * T] += gz
         dc = D[l] - D[l].mean()
-        lp += -0.5 * dc @ dc / tau ** 2 - 0.5 * (T - 1) * np.log(2 * np.pi * tau ** 2)
-        g[T + l * T:T + (l + 1) * T] += -dc / tau ** 2
+        if nu is None:
+            lp += -0.5 * dc @ dc / tau ** 2 - 0.5 * (T - 1) * np.log(2 * np.pi * tau ** 2)
+            g[T + l * T:T + (l + 1) * T] += -dc / tau ** 2
+        else:
+            q = 1.0 + dc * dc / (nu * tau ** 2)
+            lp += (-(nu + 1) / 2 * np.log(q)).sum() + (T - 1) * (gammaln((nu + 1) / 2) - gammaln(nu / 2)
+                                                                 - 0.5 * np.log(nu * np.pi * tau ** 2))
+            gd = -(nu + 1) * dc / (nu * tau ** 2 * q)
+            g[T + l * T:T + (l + 1) * T] += gd - gd.mean()
         m = D[l].mean()                                   # delta_l centred: library profiles share gene totals
         lp += -0.5 * m * m / 0.01 ** 2
         g[T + l * T:T + (l + 1) * T] += -m / T / 0.01 ** 2
@@ -315,14 +326,14 @@ def _prior_eta(eta, prior):
     return lp - 0.5 * m * m, g - m / T
 
 
-def hier_laplace(libs, prior, tau, n=2000, seed=0, weights=None, return_evidence=False):
+def hier_laplace(libs, prior, tau, n=2000, seed=0, weights=None, return_evidence=False, nu=None):
     """
     Laplace approximation of the hierarchical model: draws of the shared profile softmax(eta) from the eta block of
     N(x_hat, H^-1), and optionally the Laplace log marginal likelihood (evidence) for choosing tau.
     """
     L = len(libs)
     T = libs[0][1].shape[1]
-    f = lambda x: tuple(-v for v in log_post_hier(x, libs, prior, tau, weights))
+    f = lambda x: tuple(-v for v in log_post_hier(x, libs, prior, tau, weights, nu))
     x0 = np.r_[_mode(libs, prior, weights=weights), np.zeros(L * T)]
     r = minimize(f, x0, jac=True, method="L-BFGS-B", options={"maxiter": 5000, "gtol": 1e-8})
     x = r.x
@@ -333,7 +344,8 @@ def hier_laplace(libs, prior, tau, n=2000, seed=0, weights=None, return_evidence
         e1, e2 = x.copy(), x.copy()
         e1[j] += h
         e2[j] -= h
-        H[:, j] = (log_post_hier(e1, libs, prior, tau, weights)[1] - log_post_hier(e2, libs, prior, tau, weights)[1]) / (2 * h)
+        H[:, j] = (log_post_hier(e1, libs, prior, tau, weights, nu)[1]
+                   - log_post_hier(e2, libs, prior, tau, weights, nu)[1]) / (2 * h)
     H = -(H + H.T) / 2
     w, V = np.linalg.eigh(H)
     w = np.maximum(w, 1e-8)
