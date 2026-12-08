@@ -1,0 +1,49 @@
+model	prior	method	mix	coverage	width
+LR	dirichlet	advi	SIRV E2	0.246	0.008
+LR	dirichlet	advi	SIRV-4	0.251	0.019
+LR	dirichlet	advi	sequins	0.556	0.1
+LR	dirichlet	bootstrap	SIRV E2	0.203	0.006
+LR	dirichlet	bootstrap	SIRV-4	0.208	0.016
+LR	dirichlet	bootstrap	sequins	0.393	0.092
+LR	dirichlet	laplace	SIRV E2	0.217	0.006
+LR	dirichlet	laplace	SIRV-4	0.217	0.016
+LR	dirichlet	laplace	sequins	0.523	0.098
+LR	dirichlet	mcmc	SIRV E2	0.203	0.006
+LR	dirichlet	mcmc	SIRV-4	0.213	0.016
+LR	dirichlet	mcmc	sequins	0.513	0.093
+LR	dirichlet_reads	mcmc	SIRV E2	0.203	0.006
+LR	dirichlet_reads	mcmc	SIRV-4	0.213	0.016
+LR	dirichlet_reads	mcmc	sequins	0.513	0.093
+LR	dirichlet_reads	vb_dir	SIRV E2	0.193	0.005
+LR	dirichlet_reads	vb_dir	SIRV-4	0.188	0.015
+LR	dirichlet_reads	vb_dir	sequins	0.499	0.092
+LR	logistic_normal	advi	SIRV E2	0.256	0.008
+LR	logistic_normal	advi	SIRV-4	0.251	0.019
+LR	logistic_normal	advi	sequins	0.525	0.097
+LR	logistic_normal	laplace	SIRV E2	0.203	0.006
+LR	logistic_normal	laplace	SIRV-4	0.217	0.016
+LR	logistic_normal	laplace	sequins	0.523	0.095
+LR	logistic_normal	mcmc	SIRV E2	0.203	0.006
+LR	logistic_normal	mcmc	SIRV-4	0.217	0.016
+LR	logistic_normal	mcmc	sequins	0.465	0.092
+SR+LR	dirichlet	advi	SIRV E2	0.039	0.003
+SR+LR	dirichlet	advi	SIRV-4	0.019	0.006
+SR+LR	dirichlet	advi	sequins	0.337	0.039
+SR+LR	dirichlet	bootstrap	SIRV E2	0.0	0.001
+SR+LR	dirichlet	bootstrap	SIRV-4	0.005	0.003
+SR+LR	dirichlet	bootstrap	sequins	0.267	0.036
+SR+LR	dirichlet	laplace	SIRV E2	0.0	0.001
+SR+LR	dirichlet	laplace	SIRV-4	0.005	0.003
+SR+LR	dirichlet	laplace	sequins	0.317	0.037
+SR+LR	dirichlet	mcmc	SIRV E2	0.0	0.001
+SR+LR	dirichlet	mcmc	SIRV-4	0.005	0.003
+SR+LR	dirichlet	mcmc	sequins	0.326	0.037
+SR+LR	logistic_normal	advi	SIRV E2	0.043	0.003
+SR+LR	logistic_normal	advi	SIRV-4	0.01	0.006
+SR+LR	logistic_normal	advi	sequins	0.326	0.038
+SR+LR	logistic_normal	laplace	SIRV E2	0.0	0.001
+SR+LR	logistic_normal	laplace	SIRV-4	0.005	0.003
+SR+LR	logistic_normal	laplace	sequins	0.333	0.037
+SR+LR	logistic_normal	mcmc	SIRV E2	0.0	0.001
+SR+LR	logistic_normal	mcmc	SIRV-4	0.005	0.003
+SR+LR	logistic_normal	mcmc	sequins	0.306	0.037
