@@ -71,4 +71,3 @@ Open
 
 1. Paper writing (figures drafted: figures/, analyses/figures/make_figures.py).
 2. Variational inference for uncertainty; empirical Bayes prior across samples.
-3. Paper figures and writing.
