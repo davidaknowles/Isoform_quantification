@@ -54,7 +54,7 @@ Done
 Open
 - Bulk LR (PBMC Kinnex, heart) shows little cell-type isoform signal beyond the pooled tissue profile; only the mouse-brain truth confirms the joint model's cell-type isoform differences. Need more tissues with single-cell LR truth (human brain, other ScISOr-Seq/SnISOr-Seq sets).
 - SR weight criterion: one single-cell truth replicate (Joglekar M1) picks weight 1, within 0.005 of the best on M2 (with Allen neurons too); weights 0.3–1 equivalent on Δψ, low weights better on absolute TV; default 0.3. Needs truth replicates, so not available for most tissues; a combined SR + LR held-out likelihood remains open.
-- Leave-one-region-out for cortex; striatum and cerebellum predictions (no bulk LR).
+- Done: regions without bulk long reads (striatum, cerebellum, or cortex / hippocampus held out) keep Δψ r 0.55–0.73; a region's own bulk improves absolute fractions (cortex TV 0.181 → 0.159), not differential usage.
 - More Tabula Sapiens tissues.
 
 ## Engineering
@@ -70,5 +70,5 @@ Open
 ## Next, in order
 
 1. Same-cell SR + LR: CAST/EiJ nuclei (strain-aware reference); variational inference for uncertainty.
-2. Striatum / cerebellum predictions and cortex leave-one-region-out.
+2. Paper writing; CAST/EiJ same-cell replication (running).
 3. Paper figures and writing.

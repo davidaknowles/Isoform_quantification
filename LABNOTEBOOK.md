@@ -437,6 +437,23 @@ Over LR alone on molecules it can score (91–99%): joint_dgene +0.012 / +0.003 
 
 The design-prior joint fit (SR units = LR units rescaled per gene) beats the design-prior LR control at every LR depth in both same-cell data sets, overall and within gene, most when long reads are sparse; the shared-profile fit gains overall at low depth but is not consistent within gene. Default for same-cell data: joint_dgene.
 
+### 2026-12-08 Mouse regions without their bulk long reads; paper figures
+
+Allen-neuron default fit (score weights, SR weight 0.3, deconvolved composition) against the Joglekar truth, joint consensus, median over classes (Δψ Pearson / sign agreement / common-gene TV):
+
+| region | default fit | cortex bulk held out | hippocampus bulk held out |
+|---|---|---|---|
+| cortex | 0.715 / 0.940 / 0.159 | **0.710 / 0.910 / 0.181** | 0.706 / 0.922 / 0.152 |
+| hippocampus | 0.722 / 0.881 / 0.127 | 0.733 / 0.915 / 0.125 | **0.719 / 0.932 / 0.144** |
+| striatum (never bulk) | 0.659 / 0.844 / 0.142 | 0.714 / 0.893 / 0.155 | 0.706 / 0.883 / 0.144 |
+| cerebellum (never bulk) | 0.554 / 0.795 / 0.162 | 0.591 / 0.825 / 0.163 | 0.595 / 0.821 / 0.163 |
+
+A region's own bulk long reads improve its absolute isoform fractions (cortex TV 0.181 → 0.159, hippocampus 0.144 → 0.127) but not its differential usage, which comes from the short reads and the shared prior: regions without any bulk long reads are predicted almost as well as those with them. Holding out one region's bulk slightly raises Δψ in the regions that never had bulk (striatum 0.659 → 0.71, cerebellum 0.554 → 0.59), presumably because bulk long reads pull the shared intercept and class effects towards bulk-dominant profiles.
+
+`evaluate.py` fix: an estimate identical across classes (LR_bulk) has Δψ estimate 0, but floating-point noise gave it spurious correlations (e.g. 0.46 for hippocampus astrocyte); correlations now need SD > 1e-9 and signs are taken after rounding to 9 decimals. Joint correlations are unchanged; sign agreement shifts by about 0.01 (default consensus 0.847 → 0.843, joint 0.805 → 0.816).
+
+Paper figures: `analyses/figures/make_figures.py` writes `figures/fig1_spikeins` (SG-NEx and LRGASP spike-ins, JOLI vs published methods), `fig2_samecell` (held-out long-read gain over LR_design by training fraction), `fig3a_srweight`, `fig3b_human`, `fig3c_mouse` (PDF, PNG and the plotted values as TSV).
+
 ### 2026-12-07 Published baselines on LRGASP PacBio (WTC11, H1; SIRV Set 4)
 
 LRGASP PacBio poly(A) and CapTrap runs of WTC11 and H1, three replicates each (12 runs, all with SIRV Set 4, equimolar), mapped to the SG-NEx spike-in reference; baseline scripts with `DATASET=lrgasp` (`analyses/baselines/common.sh`), JOLI long reads alone with the current read-end model (`sgnex/readend_variants.py ... PacBio,CapTrap`), scored by `sgnex/spikein_eval.py`. miniQuant without short reads (no matched poly(A) short reads with spike-ins), no MPAQT. Gene TV of SIRV isoform fractions; SD of log abundance over the 69 SIRV isoforms (0 = equimolar); long-SIRV / isoform mean abundance (1 = no length bias). Means over replicates, H1 / WTC11:
