@@ -437,6 +437,18 @@ Over LR alone on molecules it can score (91–99%): joint_dgene +0.012 / +0.003 
 
 The design-prior joint fit (SR units = LR units rescaled per gene) beats the design-prior LR control at every LR depth in both same-cell data sets, overall and within gene, most when long reads are sparse; the shared-profile fit gains overall at low depth but is not consistent within gene. Default for same-cell data: joint_dgene.
 
+### 2026-12-08 Same-cell replication on CAST/EiJ nuclei (strain-specific reference)
+
+The IGVF B01_13H subpool also holds 4 CAST/EiJ mice, left out so far because the reference was GRCm39 (B6). IGVF's released CAST/EiJ genome (IGVFFI6417MFRR) and GENCODE M36 lifted onto it (IGVFFI0392EJRC) carry a B6 and a CAST copy; the CAST copy (`CAST_EiJ_*` contigs, prefix stripped from contigs, IDs and gene names, basic-tagged transcripts: 125,531 spliced and 76,150 unspliced targets) gives `ref/castM36` (`mouse_brain/build_ref.sh <dir> <out> CAST_EiJ.genome.fa CAST_EiJ.M36.basic.gtf`). The B6 pipeline was rerun unchanged on it (`D=igvf_13H_cast REF=castM36`, `sr_cells keep=CASTJ`, reads extracted once for both strains): 4,964 CAST nuclei (873–1,522 per mouse), 7.0M long-read molecules (median 1,198 gene-unique per nucleus), CellTypist labels led by L4/5 IT, astrocytes, L2/3 IT. Held-out gain per molecule over LR_design (5 / 25 / 90% long-read training):
+
+| fit | all | within gene |
+|---|---|---|
+| joint_dgene_ct0.5, CAST | 0.040 / 0.011 / 0.007 | 0.030 / 0.007 / 0.004 |
+| joint_dgene_ct0.5, B6 | 0.043 / 0.016 / 0.011 | 0.031 / 0.010 / 0.006 |
+| joint (shared profiles), CAST | 0.118 / 0.034 / 0.008 | 0.041 / 0.005 / −0.002 |
+
+The short-read gain replicates in a second strain of the same experiment, positive at every depth for joint_dgene (and over long reads alone, without the prior: 0.016 / 0.013 within gene at 25% / 90%). Three same-cell data sets now agree (B6 and CAST mouse cortex nuclei, human PBMC).
+
 ### 2026-12-08 Mouse regions without their bulk long reads; paper figures
 
 Allen-neuron default fit (score weights, SR weight 0.3, deconvolved composition) against the Joglekar truth, joint consensus, median over classes (Δψ Pearson / sign agreement / common-gene TV):
