@@ -32,7 +32,9 @@ out of every fit and scored afterwards: leave-one-region-out), holdout_donor (th
 donor, files.tsv donor column) and composition_by (tissue: one composition per tissue from composition.tsv, the
 default; library: each bulk library's composition by gene-level deconvolution of its own single-gene-EC long-read counts
 against the SR gene profiles of its tissue's classes, so libraries of one tissue with different cell mixtures, e.g.
-heart chambers, get their own weights). Strong class shrinkage (small ct_sd and lsd) and srw < 1 were needed
+heart chambers, get their own weights), boot (a seed: a bootstrap replicate, every library's EC counts multiplied by
+Gamma(n_e, 1) / n_e read weights, and by one Gamma(1, 1) weight per library unless boot_libs=0; the whole fit, bias
+models included, is redone, so replicates carry read-sampling and between-library uncertainty). Strong class shrinkage (small ct_sd and lsd) and srw < 1 were needed
 on PBMC (analyses/pbmc_ss2/predict_kinnex.py).
 
 With lr_test or holdout_region, the held-out molecules are scored under the joint fit (each library's mixture of its
@@ -158,12 +160,24 @@ def heldout_logprobs(libs, pi, theta, tm, gene_groups, mixture):
 
 
 def main(pkl, out_dir, ct_sd=1.0, composition_tsv=None, tau=TAU, rsd=REGION_SD, lsd=LINEAGE_SD, srw=SR_WEIGHT, lr_test=0.0,
-         holdout_region=None, holdout_donor=None, composition_by="tissue"):
+         holdout_region=None, holdout_donor=None, composition_by="tissue", boot=None, boot_libs=1):
     if composition_tsv == "-":
         composition_tsv = None
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     z = pd.read_pickle(pkl)
+    if boot is not None:
+        rng = np.random.default_rng(int(boot))
+        for kind in ("sr", "lr"):
+            for key in sorted(z[kind]):
+                lib = z[kind][key][0] if kind == "sr" else z[kind][key]
+                c = np.asarray(lib.tcc.ec_counts, dtype=np.float64)
+                w = np.zeros_like(c)
+                pos = c > 0
+                w[pos] = rng.gamma(c[pos], 1.0)
+                if int(boot_libs):
+                    w *= rng.gamma(1.0, 1.0)
+                lib.tcc.ec_counts = w
     names, tx_len, unspliced = z["names"], z["tx_len"], z["unspliced"]
     groups = z["groups"].set_index("group")
     sr_keys = sorted(z["sr"])
