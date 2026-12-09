@@ -15,7 +15,8 @@ mean_j| / sqrt(sd_i^2 + sd_j^2); 0.67 for a calibrated posterior and replicates 
 coverage of the true fraction by the 90% interval, median interval width, and gene TV of the posterior mean against
 the truth (median over genes).
 
-Writes <posterior_dir>/calibration_settings.tsv (per transcript) and prints the summary.
+Writes <posterior_dir>/calibration_settings.tsv (per transcript), calibration_evidence.tsv (Laplace evidence per
+gene, deviation family and tau) and prints the summary.
 
 Run: python analyses/sgnex/posterior_calibrate.py <posterior_dir>
 """
@@ -65,6 +66,7 @@ def main(pdir):
         print(f.name, flush=True)
     r = pd.concat(rows, ignore_index=True)
     ev = pd.DataFrame(ev)
+    ev.to_csv(pdir / "calibration_evidence.tsv", sep="\t", index=False, float_format="%.10g")
     best = ev.groupby(["dev", "cell", "rep", "tau"]).evidence.sum().reset_index()
     print("evidence by tau (summed over genes):\n" + best.pivot_table(index=["dev", "cell", "rep"], columns="tau",
                                                                     values="evidence").round(0).to_string())

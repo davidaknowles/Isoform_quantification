@@ -437,6 +437,27 @@ Over LR alone on molecules it can score (91–99%): joint_dgene +0.012 / +0.003 
 
 The design-prior joint fit (SR units = LR units rescaled per gene) beats the design-prior LR control at every LR depth in both same-cell data sets, overall and within gene, most when long reads are sparse; the shared-profile fit gains overall at low depth but is not consistent within gene. Default for same-cell data: joint_dgene.
 
+### 2026-12-08 Student-t library deviations as a scale mixture of normals
+
+`hier_laplace(..., nu=3)`: delta_li | lam_li ~ N(0, tau^2 / lam_li), lam_li ~ Gamma(nu/2, rate nu/2) (marginally Student-t, scale tau); EM alternates E[lam_li | delta] = (nu + 1) / (nu + delta_li^2 / tau^2) and the Gaussian mode given lam (converging to the t posterior mode); Laplace covariance from the conditional Gaussian (positive definite); evidence = t density at the mode + Laplace volume. Same SG-NEx gene problems and summary as the calibration entry below.
+
+Evidence (summed over genes, relative to each replicate's best): Gaussian deviations keep rising to the top of the tau grid (tau 1 → 3: +1,100 to +1,900); t deviations have an interior optimum at tau = 2 in all six replicates (tau 1: −44 to −123, tau 3: −8 to −117). Per gene the evidence optimum is bimodal (many genes at the smallest tau, where libraries agree; many at 0.5–1).
+
+Coverage of the truth (90% intervals) and median width, SIRV E2 / SIRV-4 / sequins:
+
+| setting | coverage | width |
+|---|---|---|
+| Gaussian, tau 0.5 | 0.51 / 0.59 / 0.78 | 0.026 / 0.084 / 0.261 |
+| t, tau 0.2 | 0.46 / 0.52 / 0.60 | 0.021 / 0.058 / 0.132 |
+| t, tau 0.5 | 0.65 / 0.73 / 0.78 | 0.032 / 0.092 / 0.251 |
+| Gaussian, tau 1 | 0.76 / 0.81 / 0.91 | 0.049 / 0.145 / 0.441 |
+| t, tau 1 | 0.81 / 0.84 / 0.89 | 0.052 / 0.152 / 0.409 |
+| t, tau by evidence (2) | 0.84 / 0.87 / 0.98 | 0.092 / 0.201 / 0.590 |
+| t, tau per gene by evidence, joint estimate | 0.87 / 0.64 / 0.77 | 0.095 / 0.085 / 0.275 |
+| Gaussian, tau per gene by evidence, joint estimate | 0.87 / 0.77 / 0.79 | 0.134 / 0.173 / 0.286 |
+
+Heavy tails do what they should: tau becomes estimable (a proper evidence optimum, unlike Gaussian deviations, which let a few near-zero isoforms push tau to the edge), and at small and moderate tau the t gives more coverage per unit width (disagreeing transcripts get wide intervals, the rest stay narrow). The evidence-chosen global tau gives 84–98% coverage for nominal 90%, conservative on sequins; per-gene tau halves the sequin width but under-covers (64–87%). With three libraries per sample tau is weakly identified (the evidence is flat within about 100 log units between tau 1 and 3); data sets with more libraries or units (the atlas) carry more information about it.
+
 ### 2026-12-08 Calibrating joint posteriors: tempered short reads vs a hierarchical logistic normal
 
 Conditional gene problems (gene totals shared across libraries, see the correction below), SG-NEx spike-ins, 6 replicates, Laplace posteriors, Dirichlet(1) prior (`analyses/sgnex/posterior_calibrate.py`). Columns per mix SIRV E2 / SIRV-4 / sequins: 90% coverage of the true within-gene fraction; gene TV of the posterior mean; replicate z (median |mean_i − mean_j| / sqrt(sd_i^2 + sd_j^2) over replicate pairs, 0.67 if replicates differed by read sampling only); median interval width.
