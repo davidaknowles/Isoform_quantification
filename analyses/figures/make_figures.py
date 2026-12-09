@@ -1,20 +1,26 @@
 """
-Paper figures (plotnine) from the result tables of the analyses; writes figures/<name>.pdf and .png plus the plotted
-values as figures/<name>.tsv (a table view of every panel).
+Paper figures (plotnine), publication layout: 180 mm wide (7.1 in), black text of 7.5-9 pt at print size, bold panel
+letters. Writes figures/<name>.pdf and .png (300 dpi) and the plotted values as figures/<name>.tsv.
 
   fig1_spikeins  bulk spike-in benchmarks. SG-NEx (ONT direct cDNA; JOLI long reads alone and short + both ONT
-                 protocols) and LRGASP (PacBio poly(A) and CapTrap, WTC11 and H1): gene TV of isoform fractions and SD
-                 of log abundance, per method, replicate means with replicate points. LRGASP abundance is scored on the
-                 67 SIRV isoforms with reads (SIRV311 and SIRV618, 161 and 189 nt, are below the size selection).
-  fig2_samecell  same-cell Parse short reads + ONT long reads (IGVF mouse cortex B6J, CAST/EiJ when present; SCOTCH
-                 human PBMC): held-out long-read log-likelihood gain per molecule over the long-read design-prior fit
-                 (LR_design), by long-read training fraction, all molecules and within gene.
-  fig3_atlas     mouse brain (Allen neurons + Tabula Muris Senis glia, ENCODE PacBio) against the Joglekar single-cell
-                 long-read truth: differential isoform usage (Δψ Pearson, joint consensus) and gene TV by SR weight,
-                 scored on each truth replicate; human brain (Allen frontal-area nuclei, ENCODE DLPFC PacBio) against
-                 Hardwick 2022 per class, with the other donor's truth as ceiling.
+                 protocols) and LRGASP (PacBio poly(A) and CapTrap, WTC11 and H1). (a) gene TV of within-gene
+                 isoform fractions, (b) SD of log abundance ratios; replicate means with replicate points. LRGASP
+                 abundance is scored on the 67 SIRV isoforms with reads (SIRV311 and SIRV618, 161 and 189 nt, are
+                 below the size selection).
+  fig2_samecell  same-cell Parse short reads + ONT long reads (IGVF mouse cortex B6J and CAST/EiJ; SCOTCH human
+                 PBMC): held-out long-read log-likelihood gain per molecule over the long-read design-prior fit,
+                 by long-read training fraction, (a) all molecules, (b) within gene.
+  fig3_atlas     (a) mouse brain Δψ correlation per region and class against the Joglekar truth; (b, c) mouse Δψ
+                 correlation per truth replicate and gene TV by short-read weight; (d) human Δψ correlation per truth
+                 donor by short-read weight; (e) human Δψ correlation per class, frontal and all-area short reads,
+                 with the other donor's truth as ceiling.
+  fig4_uncertainty  SG-NEx spike-ins: (a) posterior SD of within-gene fractions relative to MCMC (10/50/90%
+                 quantiles over transcripts) per approximation; (b) 90% interval coverage of the true fraction against
+                 median interval width for tempered short reads and the hierarchical model (Gaussian and Student-t
+                 deviations) over their weight / tau grids.
 
-Colours: the validated categorical palette (dataviz skill reference palette, light mode), fixed order.
+Colours: the validated categorical palette (dataviz skill reference palette, light mode), fixed order; published
+methods and reference marks in dark grey.
 
 Run: ~/venv/joli/bin/python analyses/figures/make_figures.py [out_dir]
 """
@@ -24,31 +30,74 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from plotnine import (aes, element_blank, element_line, element_text, facet_grid, facet_wrap, geom_hline, geom_vline,
-                      geom_line, geom_point, ggplot, labs, position_dodge, scale_color_manual, scale_x_log10,
-                      theme, theme_minimal)
+from mizani.breaks import breaks_extended
+from plotnine import (aes, guide_legend, scale_x_continuous, element_blank, element_line, element_text, facet_grid, facet_wrap, geom_hline,
+                      geom_line, geom_linerange, geom_point, geom_vline, ggplot, guides, labs, position_dodge,
+                      coord_flip, scale_color_manual, scale_x_log10, scale_y_continuous, scale_y_log10, theme,
+                      theme_classic)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sgnex"))
 from spikein_eval import score  # noqa: E402
 
 J = Path("/gpfs/commons/groups/knowles_lab/daknowles/JOLI")
-PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
-GRAY = "#9c9c9c"
-BASE = theme_minimal(base_size=9) + theme(panel_grid_minor=element_blank(),
-                                          panel_grid_major=element_line(color="#e6e6e6", size=0.4),
-                                          strip_text=element_text(weight="bold"), legend_position="bottom")
+BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN = "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"
+DARK = "#4d4d4d"
+WIDTH = 7.1
+PUB = theme_classic(base_size=8) + theme(
+    text=element_text(color="black", size=8),
+    axis_text=element_text(color="black", size=7.5),
+    axis_title=element_text(color="black", size=8.5),
+    axis_line=element_line(color="black", size=0.5),
+    axis_ticks=element_line(color="black", size=0.5),
+    panel_grid_major=element_line(color="#e3e3e3", size=0.35),
+    strip_background=element_blank(),
+    strip_text=element_text(color="black", size=8, weight="bold"),
+    legend_position="bottom",
+    legend_title=element_blank(),
+    legend_text=element_text(color="black", size=8),
+    legend_key=element_blank(),
+    plot_title=element_text(color="black", size=11, weight="bold", ha="left"),
+    plot_subtitle=element_text(color="black", size=8.5, ha="left"),
+    panel_spacing_x=0.025,
+)
 
 
-def save(p, df, out, name, w, h):
-    p.save(out / f"{name}.pdf", width=w, height=h, verbose=False)
-    p.save(out / f"{name}.png", width=w, height=h, dpi=200, verbose=False)
+def few_breaks(lims):
+    """Ticks at a nice step (1, 2, 2.5 or 5 x 10^k) inside the limits, preferring 3, then 4, 2 and 5 ticks."""
+    lo, hi = lims
+    span = hi - lo
+    if not np.isfinite(span) or span <= 0:
+        return [lo]
+    best = None
+    for k in range(int(np.floor(np.log10(span))) - 2, int(np.floor(np.log10(span))) + 2):
+        for m in (1, 2, 2.5, 5):
+            step = m * 10.0 ** k
+            br = np.arange(np.ceil(lo / step - 1e-9) * step, hi + 1e-9 * step, step)
+            rank = {3: 0, 4: 1, 2: 2, 5: 3}.get(len(br))
+            if rank is not None and (best is None or rank < best[0]):
+                best = (rank, list(np.round(br, 10)))
+    return best[1] if best else [lo, hi]
+
+
+def letter(p, s):
+    return p + labs(title=s)
+
+
+def save(build, df, out, name, w, h):
+    """
+    A composed figure (build() returns a plotnine composition) at w x h inches, as PDF and 300-dpi PNG, with its data
+    as TSV. The composition is rebuilt for each file: a nested composition drawn once fails to draw again (plotnine 0.15).
+    """
+    for ext, kw in (("pdf", {}), ("png", {"dpi": 300})):
+        (build() & theme(figure_size=(w, h))).save(out / f"{name}.{ext}", **kw)
     df.to_csv(out / f"{name}.tsv", sep="\t", index=False)
 
 
 # ---------------------------------------------------------------- figure 1
-METHOD = {"JOLI": "JOLI", "JOLI SR+LR": "JOLI SR+LR", "oarfish+trunc": "oarfish (truncation)",
+METHOD = {"JOLI": "JOLI, long reads", "JOLI SR+LR": "JOLI, short + long reads", "oarfish+trunc": "oarfish (truncation)",
           "oarfish": "oarfish (coverage)", "IsoQuant": "IsoQuant", "lr-kallisto": "lr-kallisto",
-          "NanoCount": "NanoCount", "miniQuant": "miniQuant", "miniQuant SR+LR": "miniQuant SR+LR"}
+          "NanoCount": "NanoCount", "miniQuant": "miniQuant", "miniQuant SR+LR": "miniQuant, short + long reads"}
+GROUP_COL = {"JOLI, long reads": BLUE, "JOLI, short + long reads": ORANGE, "published methods": DARK}
 
 
 def sgnex_scores():
@@ -102,128 +151,199 @@ def lrgasp_scores():
 def fig1(out):
     s = pd.concat([sgnex_scores(), lrgasp_scores()], ignore_index=True)
     s["method"] = s["method"].map(METHOD)
+    panels = ["SG-NEx SIRV-4", "SG-NEx SIRV E2", "SG-NEx sequins", "LRGASP PacBio", "LRGASP CapTrap"]
     long = s.melt(id_vars=["panel", "cell", "rep", "method"], value_vars=["tv", "sd_log"], var_name="metric")
-    long["metric"] = long["metric"].map({"tv": "isoform fractions: gene TV", "sd_log": "abundance: SD of log ratio"})
     m = long.groupby(["panel", "method", "metric"], as_index=False)["value"].mean()
-    order = (m[m.metric.str.startswith("isoform")].groupby("method")["value"].mean().sort_values(ascending=False).index)
+    order = m[m.metric == "tv"].groupby("method")["value"].mean().sort_values(ascending=False).index
     for d in (long, m):
         d["method"] = pd.Categorical(d["method"], categories=list(order))
-        d["panel"] = pd.Categorical(d["panel"], categories=["SG-NEx SIRV-4", "SG-NEx sequins", "SG-NEx SIRV E2",
-                                                           "LRGASP PacBio", "LRGASP CapTrap"])
-        d["group"] = np.where(d["method"].astype(str).str.startswith("JOLI"), "JOLI", "published methods")
-    for d in (long, m):
-        d["metric"] = pd.Categorical(d["metric"], categories=["isoform fractions: gene TV", "abundance: SD of log ratio"])
-    p = (ggplot(m, aes("value", "method", color="group"))
-         + geom_point(long, aes("value", "method", color="group"), size=1, alpha=0.5)
-         + geom_point(size=2.6)
-         + facet_wrap("~metric + panel", ncol=5, scales="free_x")
-         + scale_color_manual(values={"JOLI": PALETTE[0], "published methods": GRAY})
-         + labs(x="error (lower is better); large points: mean over replicates", y="", color="")
-         + BASE + theme(figure_size=(12, 5.2), strip_text=element_text(size=7.5, weight="bold")))
-    save(p, m, out, "fig1_spikeins", 12, 5.2)
+        d["panel"] = pd.Categorical(d["panel"], categories=panels)
+        d["group"] = np.where(d["method"].astype(str).str.startswith("JOLI"), d["method"].astype(str), "published methods")
+        d["group"] = pd.Categorical(d["group"], categories=list(GROUP_COL))
+
+    def panel(metric, xlab, lab, legend):
+        mm, ll = m[m.metric == metric], long[long.metric == metric]
+        p = (ggplot(mm, aes("value", "method", color="group"))
+             + geom_point(ll, aes("value", "method", color="group"), size=0.9, alpha=0.45)
+             + geom_point(size=2.4)
+             + facet_wrap("~panel", nrow=1, scales="free_x")
+             + scale_x_continuous(breaks=few_breaks, labels=lambda b: [f"{x:g}" for x in b])
+             + scale_color_manual(values=GROUP_COL, drop=False)
+             + labs(x=xlab, y="") + PUB)
+        if not legend:
+            p = p + guides(color=False)
+        return letter(p, lab)
+
+    save(lambda: panel("tv", "Isoform fractions: median gene TV against truth (lower is better)", "a", False)
+         / panel("sd_log", "Abundance: SD of log(estimate / truth) across the mix (lower is better)", "b", True),
+         m, out, "fig1_spikeins", WIDTH, 6.2)
 
 
 # ---------------------------------------------------------------- figure 2
 def fig2(out):
-    sets = {"IGVF mouse cortex (B6J)": J / "igvf_13H/heldout_sw", "IGVF mouse cortex (CAST/EiJ)": J / "igvf_13H_cast/heldout",
-            "SCOTCH human PBMC": J / "scotch/Sample8/heldout_sw"}
+    sets = {"Mouse cortex nuclei, B6J": J / "igvf_13H/heldout_sw",
+            "Mouse cortex nuclei, CAST/EiJ": J / "igvf_13H_cast/heldout",
+            "Human PBMC": J / "scotch/Sample8/heldout_sw"}
     rows = []
     for name, d in sets.items():
         f = d / "rescore_summary_LR_design_ct0.5.tsv"
         if f.exists():
             rows.append(pd.read_csv(f, sep="\t").assign(dataset=name))
     s = pd.concat(rows, ignore_index=True)
-    s = s[s.fit.isin(["joint_dgene_ct0.5", "joint", "LR_design_ct0.5"])]
-    s["fit"] = s["fit"].map({"joint_dgene_ct0.5": "JOLI (design prior, SR per gene)", "joint": "JOLI (shared profiles)",
-                             "LR_design_ct0.5": "long reads alone (design prior)"})
-    s["score"] = s["score"].map({"all": "all held-out molecules", "within_gene": "within gene"})
-    fits = ["JOLI (design prior, SR per gene)", "JOLI (shared profiles)"]
-    p = (ggplot(s[s.fit.isin(fits)], aes("lr_train_fraction", "gain_per_molecule", color="fit"))
-         + geom_hline(yintercept=0, color=GRAY, size=0.6)
-         + geom_line(size=0.8) + geom_point(size=2.4)
-         + facet_grid("score ~ dataset", scales="free_y")
-         + scale_x_log10(breaks=[0.05, 0.25, 0.9])
-         + scale_color_manual(values={fits[0]: PALETTE[0], fits[1]: PALETTE[1]})
-         + labs(x="fraction of long-read molecules used for training",
-                y="held-out log-likelihood gain per molecule\nover long reads alone (design prior, at 0)", color="")
-         + BASE + theme(figure_size=(9, 4.8)))
-    save(p, s, out, "fig2_samecell", 9, 4.8)
+    fits = {"joint_dgene_ct0.5": "JOLI (design prior, short reads per gene)", "joint": "JOLI (shared profiles)"}
+    s = s[s.fit.isin(fits)].assign(fit=lambda x: x.fit.map(fits))
+    s["dataset"] = pd.Categorical(s["dataset"], categories=list(sets))
+    col = {list(fits.values())[0]: BLUE, list(fits.values())[1]: ORANGE}
+
+    def panel(score_name, lab, ylab, legend):
+        d = s[s.score == score_name]
+        p = (ggplot(d, aes("lr_train_fraction", "gain_per_molecule", color="fit"))
+             + geom_hline(yintercept=0, color="black", size=0.4)
+             + geom_line(size=0.8) + geom_point(size=2.2)
+             + facet_wrap("~dataset", nrow=1)
+             + scale_x_log10(breaks=[0.05, 0.25, 0.9], labels=lambda b: [f"{x:.0%}" for x in b], expand=(0.12, 0))
+             + scale_color_manual(values=col)
+             + labs(x="Long-read molecules used for training", y=ylab) + PUB)
+        if not legend:
+            p = p + guides(color=False) + theme(axis_title_x=element_blank())
+        return letter(p, lab)
+
+    save(lambda: panel("all", "a", "Gain per held-out molecule (nats)\nall molecules", False)
+         / panel("within_gene", "b", "Gain per held-out molecule (nats)\nwithin gene", True),
+         s, out, "fig2_samecell", WIDTH, 5.0)
 
 
 # ---------------------------------------------------------------- figure 3
 def fig3(out):
     M = J / "mouse_brain_allen"
+    r = pd.read_csv(M / "fit_srw0.3/evaluation_diu.tsv", sep="\t")
+    r = r[r.estimate == "joint_consensus"].copy()
+    order = r.groupby("cell_class").dpsi_pearson.mean().sort_values().index
+    r["cell_class"] = pd.Categorical(r["cell_class"], categories=list(order))
+    r["bulk"] = np.where(r.region.isin(["Cortex", "Hippocampus"]), "with bulk long reads", "no bulk long reads")
+    r["region"] = pd.Categorical(r["region"], categories=["Cortex", "Hippocampus", "Striatum", "Cerebellum"])
+    pa = (ggplot(r, aes("dpsi_pearson", "cell_class", color="bulk"))
+          + geom_vline(xintercept=0, color="black", size=0.4)
+          + geom_point(size=2.4)
+          + facet_wrap("~region", nrow=1)
+          + scale_color_manual(values={"with bulk long reads": BLUE, "no bulk long reads": AQUA})
+          + labs(x="Mouse brain: Δψ correlation with single-cell long reads", y="") + PUB)
+    pa = letter(pa, "a")
+
     rows = []
     for w in ["0.01", "0.03", "0.1", "0.3", "1"]:
         d = M / f"fit_srw{w}"
-        r = pd.read_csv(d / "evaluation_diu_replicates.tsv", sep="\t")
-        r = r[r.estimate == "joint_consensus"]
-        for rep, g in r.groupby("replicate"):
-            rows.append({"organism": "mouse brain", "srw": float(w), "series": f"Δψ r, truth replicate {rep[-1]}",
-                         "value": g.dpsi_pearson.median()})
+        rr = pd.read_csv(d / "evaluation_diu_replicates.tsv", sep="\t")
+        rr = rr[rr.estimate == "joint_consensus"]
+        for rep, g in rr.groupby("replicate"):
+            rows.append({"organism": "mouse", "srw": float(w), "series": f"truth replicate {rep[-1]}",
+                         "metric": "dpsi", "value": g.dpsi_pearson.median()})
         c = pd.read_csv(d / "evaluation_common.tsv", sep="\t")
-        rows.append({"organism": "mouse brain", "srw": float(w), "series": "gene TV (pooled truth)",
+        rows.append({"organism": "mouse", "srw": float(w), "series": "pooled truth", "metric": "tv",
                      "value": c[c.estimate == "joint_consensus"].tv.median()})
     H = J / "human_brain"
     g = pd.read_csv(H / "srw_grid_pb_ont.tsv", sep="\t")
     g = g[(g.estimate == "joint_consensus") & (g.genes >= 20)]
     for (fit, rep), x in g.groupby(["fit", "scored_on"]):
-        w = float(fit.split("srw")[-1])
-        rows.append({"organism": "human brain (all areas)", "srw": w,
-                     "series": f"Δψ r, truth replicate {rep[-1]}", "value": x.dpsi_pearson.median()})
-    for w in ["0.03", "0.1", "0.3", "1", "3"]:
-        f = H / f"fit_srw{w}" / ("eval_pb_ont" if w == "0.3" else "") / "evaluation_common.tsv"
-        c = pd.read_csv(f, sep="\t")
-        rows.append({"organism": "human brain (all areas)", "srw": float(w), "series": "gene TV (pooled truth)",
-                     "value": c[c.estimate == "joint_consensus"].tv.median()})
+        rows.append({"organism": "human", "srw": float(fit.split("srw")[-1]), "series": f"truth replicate {rep[-1]}",
+                     "metric": "dpsi", "value": x.dpsi_pearson.median()})
     a = pd.DataFrame(rows)
-    a["panel"] = np.where(a.series.str.startswith("gene TV"), "gene TV (lower is better)", "Δψ Pearson (higher is better)")
-    series = sorted(a.series.unique())
-    colors = {s: PALETTE[i] for i, s in enumerate(series)}
-    pa = (ggplot(a, aes("srw", "value", color="series"))
-          + geom_line(size=0.8) + geom_point(size=2.4)
-          + facet_wrap("~panel + organism", ncol=2, scales="free_y")
-          + scale_x_log10() + scale_color_manual(values=colors)
-          + labs(x="short-read weight", y="", color="") + BASE + theme(figure_size=(8, 5)))
-    save(pa, a, out, "fig3a_srweight", 8, 5)
+    rep_col = {"truth replicate 1": BLUE, "truth replicate 2": ORANGE, "pooled truth": DARK}
 
-    F = J / "human_brain_frontal" / "score_vs_all_areas.tsv"
-    s = pd.read_csv(F, sep="\t")
-    s = s[(s.genes >= 20) & (s.estimate.isin(["joint_consensus", "truth"]))]
-    s["what"] = np.where(s.estimate == "truth", "other donor's truth (ceiling)",
-                         np.where(s.fit.str.contains("frontal"), "JOLI, frontal-area short reads",
-                                  "JOLI, all-area short reads"))
-    s["scored_on"] = s["scored_on"].map({"M1": "scored on donor 1", "M2": "scored on donor 2"})
+    def curve(d, ylab, lab, legend=False):
+        p = (ggplot(d, aes("srw", "value", color="series"))
+             + geom_line(size=0.8) + geom_point(size=2.2)
+             + scale_x_log10(breaks=[0.01, 0.03, 0.1, 0.3, 1, 3], labels=lambda b: [f"{x:g}" for x in b])
+             + scale_y_continuous(breaks=breaks_extended(n=4), labels=lambda b: [f"{x:g}" for x in b])
+             + scale_color_manual(values=rep_col)
+             + labs(x="Short-read weight", y="", subtitle=ylab) + PUB)
+        if not legend:
+            p = p + guides(color=False)
+        return letter(p, lab)
+
+    pb = curve(a[(a.organism == "mouse") & (a.metric == "dpsi")], "Mouse, Δψ correlation", "b", True)
+    pc = curve(a[(a.organism == "mouse") & (a.metric == "tv")], "Mouse, gene TV", "c")
+    pd_ = curve(a[(a.organism == "human") & (a.metric == "dpsi")], "Human, Δψ correlation", "d")
+
+    s = pd.read_csv(J / "human_brain_frontal" / "score_vs_all_areas.tsv", sep="\t")
+    s = s[(s.genes >= 20) & (s.estimate.isin(["joint_consensus", "truth"]))].copy()
     whats = ["JOLI, frontal-area short reads", "JOLI, all-area short reads", "other donor's truth (ceiling)"]
+    s["what"] = np.where(s.estimate == "truth", whats[2], np.where(s.fit.str.contains("frontal"), whats[0], whats[1]))
     s["what"] = pd.Categorical(s["what"], categories=whats)
+    s["scored_on"] = s["scored_on"].map({"M1": "Scored on donor 1", "M2": "Scored on donor 2"})
     order = s[s.what == whats[0]].groupby("cell_class").dpsi_pearson.mean().sort_values().index
     s["cell_class"] = pd.Categorical(s["cell_class"], categories=list(order))
-    pb = (ggplot(s, aes("dpsi_pearson", "cell_class", color="what"))
-          + geom_point(size=2.6, position=position_dodge(width=0.5))
-          + facet_wrap("~scored_on")
-          + scale_color_manual(values={whats[0]: PALETTE[0], whats[1]: PALETTE[2], whats[2]: GRAY})
-          + labs(x="Δψ Pearson, class vs mean of other classes (human brain, Hardwick truth)", y="", color="")
-          + BASE + theme(figure_size=(8, 3.8)))
-    save(pb, s[["scored_on", "cell_class", "what", "dpsi_pearson", "genes"]], out, "fig3b_human", 8, 3.8)
+    pe = (ggplot(s, aes("dpsi_pearson", "cell_class", color="what"))
+          + geom_vline(xintercept=0, color="black", size=0.4)
+          + geom_point(size=2.4, position=position_dodge(width=0.6))
+          + facet_wrap("~scored_on", nrow=1)
+          + scale_color_manual(values={whats[0]: BLUE, whats[1]: AQUA, whats[2]: DARK})
+          + labs(x="Human brain: Δψ correlation with single-nucleus long reads", y="") + PUB)
+    pe = letter(pe, "e")
+    save(lambda: pa / (pb | pc | pd_) / pe, pd.concat([r.assign(panel="a"), a.assign(panel="b-d"), s.assign(panel="e")], ignore_index=True),
+         out, "fig3_atlas", WIDTH, 9.0)
 
-    r = pd.read_csv(M / "fit_srw0.3/evaluation_diu.tsv", sep="\t")
-    r = r[r.estimate.isin(["joint_consensus", "joint"])]   # bulk long reads alone give every class one profile: Δψ = 0
-    r["estimate"] = r["estimate"].map({"joint_consensus": "JOLI (consensus)", "joint": "JOLI (unit)"})
-    pc = (ggplot(r, aes("dpsi_pearson", "cell_class", color="estimate"))
-          + geom_point(size=2.6, position=position_dodge(width=0.5))
-          + facet_wrap("~region", nrow=1)
-          + geom_vline(xintercept=0, color=GRAY, size=0.6)
-          + scale_color_manual(values={"JOLI (consensus)": PALETTE[0], "JOLI (unit)": PALETTE[1]})
-          + labs(x="Δψ Pearson vs Joglekar single-cell long reads (mouse brain, SR weight 0.3; bulk long reads alone: 0;\n"
-                   "striatum and cerebellum have no bulk long reads)", y="", color="")
-          + BASE + theme(figure_size=(10, 3.6)))
-    save(pc, r[["region", "cell_class", "estimate", "dpsi_pearson", "sign_agree", "genes"]], out, "fig3c_mouse", 10, 3.6)
+
+# ---------------------------------------------------------------- figure 4
+def fig4(out):
+    P = J / "sgnex/posterior"
+    parts = []
+    for f in sorted(P.glob("*_posterior.tsv.gz")):
+        cell, rep = f.name.split("_")[:2]
+        parts.append(pd.read_csv(f, sep="\t").assign(cell=cell, rep=rep))
+    d = pd.concat(parts, ignore_index=True)
+    key = ["model", "prior", "cell", "rep", "gene", "transcript"]
+    ref = d[d.method == "mcmc"].set_index(key)["sd"]
+    a = d[d.method != "mcmc"].join(ref.rename("sd_mcmc"), on=key)
+    a = a[a.sd_mcmc > 0]
+    a["ratio"] = a.sd / a.sd_mcmc
+    names = {("laplace", "dirichlet"): "Logistic normal, Laplace", ("advi", "dirichlet"): "Logistic normal, full-rank VI",
+             ("bootstrap", "dirichlet"): "Bootstrap", ("vb_dir", "dirichlet_reads"): "Mean-field Dirichlet VB"}
+    a["approx"] = [names.get((m, p)) for m, p in zip(a.method, a.prior)]
+    a = a.dropna(subset=["approx"])
+    q = a.groupby(["model", "approx"]).ratio.quantile([0.1, 0.5, 0.9]).unstack().reset_index()
+    q.columns = ["model", "approx", "q10", "q50", "q90"]
+    q["model"] = q["model"].map({"LR": "Long reads", "SR+LR": "Short + long reads"})
+    q["approx"] = pd.Categorical(q["approx"], categories=list(names.values())[::-1])
+    pa = (ggplot(q, aes(x="approx", color="model"))
+          + geom_hline(yintercept=1, color="black", size=0.4)
+          + geom_linerange(aes(ymin="q10", ymax="q90"), size=0.8, position=position_dodge(width=0.5))
+          + geom_point(aes(y="q50"), size=2.4, position=position_dodge(width=0.5))
+          + scale_y_log10(breaks=[0.5, 0.75, 1, 1.5, 2, 4], labels=lambda b: [f"{x:g}" for x in b])
+          + coord_flip()
+          + scale_color_manual(values={"Long reads": BLUE, "Short + long reads": ORANGE})
+          + labs(y="Posterior SD / MCMC posterior SD (10%, 50%, 90%)", x="") + PUB)
+    pa = letter(pa, "a")
+
+    c = pd.read_csv(P / "calibration_summary.tsv", sep="\t")
+    c["family"] = np.select([c.setting.str.startswith("temper"), c.setting.str.match(r"^hier_\d"),
+                             c.setting.str.match(r"^hiert_\d"), c.setting == "LR"],
+                            ["Tempered short reads", "Hierarchical, Gaussian", "Hierarchical, Student-t",
+                             "Long reads alone"], default="")
+    c = c[c.family != ""].copy()
+    c["par"] = c.setting.str.split("_").str[-1].replace("LR", "nan").astype(float)
+    c = c.sort_values(["family", "mix", "width"])
+    c["mix"] = pd.Categorical(c["mix"], categories=["SIRV-4", "SIRV E2", "sequins"])
+    fam_col = {"Long reads alone": DARK, "Tempered short reads": ORANGE, "Hierarchical, Gaussian": AQUA,
+               "Hierarchical, Student-t": BLUE}
+    pb = (ggplot(c, aes("width", "coverage", color="family"))
+          + geom_hline(yintercept=0.9, color="black", size=0.4, linetype="dashed")
+          + geom_line(c[c.family != "Long reads alone"], size=0.8) + geom_point(size=2.0)
+          + facet_wrap("~mix", nrow=1)
+          + scale_x_log10()
+          + scale_y_continuous(limits=(0, 1), breaks=[0, 0.25, 0.5, 0.75, 0.9, 1])
+          + scale_color_manual(values=fam_col)
+          + guides(color=guide_legend(nrow=2))
+          + labs(x="Median width of 90% interval (log scale)", y="Coverage of true fraction") + PUB)
+    pb = letter(pb, "b")
+    save(lambda: pa / pb, pd.concat([q.assign(panel="a"), c.assign(panel="b")], ignore_index=True), out,
+         "fig4_uncertainty", WIDTH, 6.0)
 
 
 def main(out_dir=Path(__file__).resolve().parents[2] / "figures"):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    for f in (fig1, fig2, fig3):
+    for f in (fig1, fig2, fig3, fig4):
         f(out)
         print(f.__name__, "done", flush=True)
 

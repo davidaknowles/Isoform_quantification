@@ -1,0 +1,88 @@
+region	cell_class	estimate	dpsi_pearson	sign_agree	genes	bulk	panel	organism	srw	series	metric	value	fit	scored_on	what
+Cerebellum	astrocyte	joint_consensus	0.44365098173564493	0.75	64.0	no bulk long reads	a								
+Cerebellum	endothelial	joint_consensus	0.7061487805105012	0.84	25.0	no bulk long reads	a								
+Cerebellum	microglia	joint_consensus	0.5751068131212294	0.84	50.0	no bulk long reads	a								
+Cerebellum	neuron	joint_consensus	0.5109359588372535	0.7155172413793104	116.0	no bulk long reads	a								
+Cerebellum	oligodendrocyte	joint_consensus	0.6364222625158622	0.9117647058823529	68.0	no bulk long reads	a								
+Cerebellum	pericyte	joint_consensus	0.5334941393964383	0.5	8.0	no bulk long reads	a								
+Cortex	OPC	joint_consensus	0.6424868807330423	0.7083333333333334	24.0	with bulk long reads	a								
+Cortex	astrocyte	joint_consensus	0.5304208531282245	0.8	35.0	with bulk long reads	a								
+Cortex	endothelial	joint_consensus	0.6318591198125361	1.0	3.0	with bulk long reads	a								
+Cortex	microglia	joint_consensus	0.7152741374125858	0.96875	64.0	with bulk long reads	a								
+Cortex	neuron	joint_consensus	0.7250823901996123	0.8275862068965517	116.0	with bulk long reads	a								
+Cortex	oligodendrocyte	joint_consensus	0.7806680249915753	0.9402985074626866	67.0	with bulk long reads	a								
+Cortex	pericyte	joint_consensus	0.8817268920342162	1.0	6.0	with bulk long reads	a								
+Hippocampus	OPC	joint_consensus	0.8051133148301127	1.0	13.0	with bulk long reads	a								
+Hippocampus	astrocyte	joint_consensus	0.7009152614289857	0.7142857142857143	7.0	with bulk long reads	a								
+Hippocampus	endothelial	joint_consensus	0.5116498679136616	1.0	6.0	with bulk long reads	a								
+Hippocampus	microglia	joint_consensus	0.7216014731319024	0.9047619047619048	21.0	with bulk long reads	a								
+Hippocampus	neuron	joint_consensus	0.668549876269848	0.8813559322033898	59.0	with bulk long reads	a								
+Hippocampus	oligodendrocyte	joint_consensus	0.7262944044996689	0.8717948717948718	39.0	with bulk long reads	a								
+Hippocampus	pericyte	joint_consensus	0.9115370444619955	0.8333333333333334	6.0	with bulk long reads	a								
+Striatum	OPC	joint_consensus	0.613608325618599	0.8333333333333334	12.0	no bulk long reads	a								
+Striatum	astrocyte	joint_consensus	0.6393072223167391	0.8333333333333334	12.0	no bulk long reads	a								
+Striatum	microglia	joint_consensus	0.6850503394402401	0.9117647058823529	34.0	no bulk long reads	a								
+Striatum	neuron	joint_consensus	0.6795636117641001	0.8541666666666666	48.0	no bulk long reads	a								
+Striatum	oligodendrocyte	joint_consensus	0.7523857664815184	0.9310344827586207	29.0	no bulk long reads	a								
+Striatum	pericyte	joint_consensus	-0.1255949511678963	0.25	4.0	no bulk long reads	a								
+							b-d	mouse	0.01	truth replicate 1	dpsi	0.7465075904269619			
+							b-d	mouse	0.01	truth replicate 2	dpsi	0.678827504579856			
+							b-d	mouse	0.01	pooled truth	tv	0.1343304623252946			
+							b-d	mouse	0.03	truth replicate 1	dpsi	0.751546995159438			
+							b-d	mouse	0.03	truth replicate 2	dpsi	0.6724430668566411			
+							b-d	mouse	0.03	pooled truth	tv	0.14028714194753844			
+							b-d	mouse	0.1	truth replicate 1	dpsi	0.7607412782033114			
+							b-d	mouse	0.1	truth replicate 2	dpsi	0.6753366763525587			
+							b-d	mouse	0.1	pooled truth	tv	0.1429778618972403			
+							b-d	mouse	0.3	truth replicate 1	dpsi	0.7663767529813628			
+							b-d	mouse	0.3	truth replicate 2	dpsi	0.6988262236582707			
+							b-d	mouse	0.3	pooled truth	tv	0.14544914393477704			
+							b-d	mouse	1.0	truth replicate 1	dpsi	0.7775725597201685			
+							b-d	mouse	1.0	truth replicate 2	dpsi	0.6940929438845276			
+							b-d	mouse	1.0	pooled truth	tv	0.1449222995103094			
+							b-d	human	0.03	truth replicate 1	dpsi	0.13222543331343686			
+							b-d	human	0.03	truth replicate 2	dpsi	0.14020991890208687			
+							b-d	human	0.1	truth replicate 1	dpsi	0.13021949926488519			
+							b-d	human	0.1	truth replicate 2	dpsi	0.12954771464712939			
+							b-d	human	0.3	truth replicate 1	dpsi	0.13101174376561			
+							b-d	human	0.3	truth replicate 2	dpsi	0.13047095208475154			
+							b-d	human	1.0	truth replicate 1	dpsi	0.13501247072212913			
+							b-d	human	1.0	truth replicate 2	dpsi	0.12926927109068403			
+							b-d	human	3.0	truth replicate 1	dpsi	0.1342024933565786			
+							b-d	human	3.0	truth replicate 2	dpsi	0.13599586607382275			
+Cortex	GABAergic	joint_consensus	0.15005280297817206	0.5790139064475348	2373.0		e						human_brain/fit_srw0.3	Scored on donor 1	JOLI, all-area short reads
+Cortex	OPC	joint_consensus	0.09530042325792225	0.5267569310122502	1551.0		e						human_brain/fit_srw0.3	Scored on donor 1	JOLI, all-area short reads
+Cortex	astrocyte	joint_consensus	0.13101174376561	0.5746361746361747	2405.0		e						human_brain/fit_srw0.3	Scored on donor 1	JOLI, all-area short reads
+Cortex	endothelial	joint_consensus	0.20244285221036848	0.6666666666666666	57.0		e						human_brain/fit_srw0.3	Scored on donor 1	JOLI, all-area short reads
+Cortex	glutamatergic	joint_consensus	0.22198428964832104	0.6318300086730269	2306.0		e						human_brain/fit_srw0.3	Scored on donor 1	JOLI, all-area short reads
+Cortex	microglia	joint_consensus	0.08584225863743396	0.5006877579092159	1454.0		e						human_brain/fit_srw0.3	Scored on donor 1	JOLI, all-area short reads
+Cortex	oligodendrocyte	joint_consensus	0.122823753049981	0.5682023486901535	2214.0		e						human_brain/fit_srw0.3	Scored on donor 1	JOLI, all-area short reads
+Cortex	GABAergic	joint_consensus	0.13047095208475143	0.5818181818181818	605.0		e						human_brain/fit_srw0.3	Scored on donor 2	JOLI, all-area short reads
+Cortex	OPC	joint_consensus	0.10554325958924221	0.5128205128205128	78.0		e						human_brain/fit_srw0.3	Scored on donor 2	JOLI, all-area short reads
+Cortex	astrocyte	joint_consensus	0.21519152388040583	0.6190998902305159	911.0		e						human_brain/fit_srw0.3	Scored on donor 2	JOLI, all-area short reads
+Cortex	glutamatergic	joint_consensus	0.2819808253884747	0.6633499170812603	603.0		e						human_brain/fit_srw0.3	Scored on donor 2	JOLI, all-area short reads
+Cortex	microglia	joint_consensus	-0.058273732876254716	0.42	50.0		e						human_brain/fit_srw0.3	Scored on donor 2	JOLI, all-area short reads
+Cortex	GABAergic	joint_consensus	0.16496846567627535	0.5983986514959966	2373.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 1	JOLI, frontal-area short reads
+Cortex	OPC	joint_consensus	0.08857616850120627	0.5074145712443585	1551.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 1	JOLI, frontal-area short reads
+Cortex	astrocyte	joint_consensus	0.15136535274865295	0.5771309771309772	2405.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 1	JOLI, frontal-area short reads
+Cortex	endothelial	joint_consensus	0.19158270661131882	0.6491228070175439	57.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 1	JOLI, frontal-area short reads
+Cortex	glutamatergic	joint_consensus	0.23693239912672562	0.6261925411968777	2306.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 1	JOLI, frontal-area short reads
+Cortex	microglia	joint_consensus	0.09151856332013883	0.48211829436038517	1454.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 1	JOLI, frontal-area short reads
+Cortex	oligodendrocyte	joint_consensus	0.12915512320386333	0.5636856368563685	2214.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 1	JOLI, frontal-area short reads
+Cortex	GABAergic	joint_consensus	0.14749188588889983	0.5768595041322314	605.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 2	JOLI, frontal-area short reads
+Cortex	OPC	joint_consensus	0.004798182352479968	0.48717948717948717	78.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 2	JOLI, frontal-area short reads
+Cortex	astrocyte	joint_consensus	0.213586398307877	0.5938529088913282	911.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 2	JOLI, frontal-area short reads
+Cortex	glutamatergic	joint_consensus	0.26830603800244757	0.6417910447761194	603.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 2	JOLI, frontal-area short reads
+Cortex	microglia	joint_consensus	-0.013316940077612601	0.3	50.0		e						human_brain_frontal/fit_srw0.3	Scored on donor 2	JOLI, frontal-area short reads
+Cortex	GABAergic	truth	0.18612580887840272	0.5836493889591234	2373.0		e						truth_M2	Scored on donor 1	other donor's truth (ceiling)
+Cortex	OPC	truth	0.07583427761095732	0.47296416938110747	1535.0		e						truth_M2	Scored on donor 1	other donor's truth (ceiling)
+Cortex	astrocyte	truth	0.1748714995011964	0.5659043659043659	2405.0		e						truth_M2	Scored on donor 1	other donor's truth (ceiling)
+Cortex	endothelial	truth	0.2836369695259847	0.5686274509803921	51.0		e						truth_M2	Scored on donor 1	other donor's truth (ceiling)
+Cortex	glutamatergic	truth	0.31192983925501677	0.6673894189071986	2306.0		e						truth_M2	Scored on donor 1	other donor's truth (ceiling)
+Cortex	microglia	truth	0.12245318412481386	0.4930651872399445	1442.0		e						truth_M2	Scored on donor 1	other donor's truth (ceiling)
+Cortex	oligodendrocyte	truth	0.05393562182253531	0.4301014656144307	1774.0		e						truth_M2	Scored on donor 1	other donor's truth (ceiling)
+Cortex	GABAergic	truth	0.33656757685468114	0.6578512396694215	605.0		e						truth_M1	Scored on donor 2	other donor's truth (ceiling)
+Cortex	OPC	truth	0.4126712923322591	0.6666666666666666	78.0		e						truth_M1	Scored on donor 2	other donor's truth (ceiling)
+Cortex	astrocyte	truth	0.5084955613135888	0.7409440175631175	911.0		e						truth_M1	Scored on donor 2	other donor's truth (ceiling)
+Cortex	glutamatergic	truth	0.5229002006637776	0.7611940298507462	603.0		e						truth_M1	Scored on donor 2	other donor's truth (ceiling)
+Cortex	microglia	truth	0.4481797187318374	0.7	50.0		e						truth_M1	Scored on donor 2	other donor's truth (ceiling)

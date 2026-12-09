@@ -1,83 +1,83 @@
 panel	method	metric	value	group
-LRGASP CapTrap	IsoQuant	abundance: SD of log ratio	1.0684702702782989	published methods
-LRGASP CapTrap	IsoQuant	isoform fractions: gene TV	0.22667689907520125	published methods
-LRGASP CapTrap	JOLI	abundance: SD of log ratio	1.084070059606852	JOLI
-LRGASP CapTrap	JOLI	isoform fractions: gene TV	0.22508611096245448	JOLI
-LRGASP CapTrap	NanoCount	abundance: SD of log ratio	1.4270490892876575	published methods
-LRGASP CapTrap	NanoCount	isoform fractions: gene TV	0.23322749387188166	published methods
-LRGASP CapTrap	lr-kallisto	abundance: SD of log ratio	1.5054299318401794	published methods
-LRGASP CapTrap	lr-kallisto	isoform fractions: gene TV	0.38785352053256167	published methods
-LRGASP CapTrap	miniQuant	abundance: SD of log ratio	1.7203938173250037	published methods
-LRGASP CapTrap	miniQuant	isoform fractions: gene TV	0.23435407390331808	published methods
-LRGASP CapTrap	oarfish (coverage)	abundance: SD of log ratio	1.6270497610318666	published methods
-LRGASP CapTrap	oarfish (coverage)	isoform fractions: gene TV	0.23747846445523604	published methods
-LRGASP CapTrap	oarfish (truncation)	abundance: SD of log ratio	1.0816435301467124	published methods
-LRGASP CapTrap	oarfish (truncation)	isoform fractions: gene TV	0.2243134211001774	published methods
-LRGASP PacBio	IsoQuant	abundance: SD of log ratio	1.0895771047964946	published methods
-LRGASP PacBio	IsoQuant	isoform fractions: gene TV	0.3018115482077804	published methods
-LRGASP PacBio	JOLI	abundance: SD of log ratio	1.1442699085046606	JOLI
-LRGASP PacBio	JOLI	isoform fractions: gene TV	0.29903035470263056	JOLI
-LRGASP PacBio	NanoCount	abundance: SD of log ratio	1.5363304291573676	published methods
-LRGASP PacBio	NanoCount	isoform fractions: gene TV	0.37449042225050905	published methods
-LRGASP PacBio	lr-kallisto	abundance: SD of log ratio	1.032149991478222	published methods
-LRGASP PacBio	lr-kallisto	isoform fractions: gene TV	0.3281980962004536	published methods
-LRGASP PacBio	miniQuant	abundance: SD of log ratio	1.616098548229256	published methods
-LRGASP PacBio	miniQuant	isoform fractions: gene TV	0.34895261038056596	published methods
-LRGASP PacBio	oarfish (coverage)	abundance: SD of log ratio	1.9461113397507488	published methods
-LRGASP PacBio	oarfish (coverage)	isoform fractions: gene TV	0.37100427985278106	published methods
-LRGASP PacBio	oarfish (truncation)	abundance: SD of log ratio	1.1437087651208604	published methods
-LRGASP PacBio	oarfish (truncation)	isoform fractions: gene TV	0.2991910779669617	published methods
-SG-NEx SIRV E2	IsoQuant	abundance: SD of log ratio	1.0365326387317069	published methods
-SG-NEx SIRV E2	IsoQuant	isoform fractions: gene TV	0.2319325425205537	published methods
-SG-NEx SIRV E2	JOLI	abundance: SD of log ratio	0.9575733002817005	JOLI
-SG-NEx SIRV E2	JOLI	isoform fractions: gene TV	0.12138823319866593	JOLI
-SG-NEx SIRV E2	JOLI SR+LR	abundance: SD of log ratio	1.0724228549372776	JOLI
-SG-NEx SIRV E2	JOLI SR+LR	isoform fractions: gene TV	0.11481714180557766	JOLI
-SG-NEx SIRV E2	NanoCount	abundance: SD of log ratio	1.3056564735341818	published methods
-SG-NEx SIRV E2	NanoCount	isoform fractions: gene TV	0.23573475224333565	published methods
-SG-NEx SIRV E2	lr-kallisto	abundance: SD of log ratio	2.0607643615456044	published methods
-SG-NEx SIRV E2	lr-kallisto	isoform fractions: gene TV	0.23131986802829316	published methods
-SG-NEx SIRV E2	miniQuant	abundance: SD of log ratio	1.5711810033986158	published methods
-SG-NEx SIRV E2	miniQuant	isoform fractions: gene TV	0.21884534933780786	published methods
-SG-NEx SIRV E2	miniQuant SR+LR	abundance: SD of log ratio	1.706186554451229	published methods
-SG-NEx SIRV E2	miniQuant SR+LR	isoform fractions: gene TV	0.20387743258485735	published methods
-SG-NEx SIRV E2	oarfish (coverage)	abundance: SD of log ratio	2.040938360230562	published methods
-SG-NEx SIRV E2	oarfish (coverage)	isoform fractions: gene TV	0.13733563191290735	published methods
-SG-NEx SIRV E2	oarfish (truncation)	abundance: SD of log ratio	0.956825621732429	published methods
-SG-NEx SIRV E2	oarfish (truncation)	isoform fractions: gene TV	0.11767357235986071	published methods
-SG-NEx SIRV-4	IsoQuant	abundance: SD of log ratio	1.4989792655066996	published methods
-SG-NEx SIRV-4	IsoQuant	isoform fractions: gene TV	0.23616088824750703	published methods
-SG-NEx SIRV-4	JOLI	abundance: SD of log ratio	1.3921081303840241	JOLI
-SG-NEx SIRV-4	JOLI	isoform fractions: gene TV	0.13499634207028197	JOLI
-SG-NEx SIRV-4	JOLI SR+LR	abundance: SD of log ratio	1.5568004240591673	JOLI
-SG-NEx SIRV-4	JOLI SR+LR	isoform fractions: gene TV	0.1436948752647182	JOLI
-SG-NEx SIRV-4	NanoCount	abundance: SD of log ratio	1.5923103388397284	published methods
-SG-NEx SIRV-4	NanoCount	isoform fractions: gene TV	0.24060754001539766	published methods
-SG-NEx SIRV-4	lr-kallisto	abundance: SD of log ratio	2.1389919326951614	published methods
-SG-NEx SIRV-4	lr-kallisto	isoform fractions: gene TV	0.2651582166436847	published methods
-SG-NEx SIRV-4	miniQuant	abundance: SD of log ratio	1.6938546259625469	published methods
-SG-NEx SIRV-4	miniQuant	isoform fractions: gene TV	0.21557949977239543	published methods
-SG-NEx SIRV-4	miniQuant SR+LR	abundance: SD of log ratio	2.0580447216374833	published methods
-SG-NEx SIRV-4	miniQuant SR+LR	isoform fractions: gene TV	0.19577871703285502	published methods
-SG-NEx SIRV-4	oarfish (coverage)	abundance: SD of log ratio	2.215151119383171	published methods
-SG-NEx SIRV-4	oarfish (coverage)	isoform fractions: gene TV	0.2374479386761402	published methods
-SG-NEx SIRV-4	oarfish (truncation)	abundance: SD of log ratio	1.3906899557971262	published methods
-SG-NEx SIRV-4	oarfish (truncation)	isoform fractions: gene TV	0.14081881531521775	published methods
-SG-NEx sequins	IsoQuant	abundance: SD of log ratio	1.2094099208600715	published methods
-SG-NEx sequins	IsoQuant	isoform fractions: gene TV	0.07329949687034946	published methods
-SG-NEx sequins	JOLI	abundance: SD of log ratio	1.1533112712669735	JOLI
-SG-NEx sequins	JOLI	isoform fractions: gene TV	0.07108054803977666	JOLI
-SG-NEx sequins	JOLI SR+LR	abundance: SD of log ratio	1.384326429029526	JOLI
-SG-NEx sequins	JOLI SR+LR	isoform fractions: gene TV	0.06295259228666066	JOLI
-SG-NEx sequins	NanoCount	abundance: SD of log ratio	1.3189569062959934	published methods
-SG-NEx sequins	NanoCount	isoform fractions: gene TV	0.0848954929360324	published methods
-SG-NEx sequins	lr-kallisto	abundance: SD of log ratio	1.2579223498910732	published methods
-SG-NEx sequins	lr-kallisto	isoform fractions: gene TV	0.07947256782547213	published methods
-SG-NEx sequins	miniQuant	abundance: SD of log ratio	1.213070172751318	published methods
-SG-NEx sequins	miniQuant	isoform fractions: gene TV	0.09361004647326922	published methods
-SG-NEx sequins	miniQuant SR+LR	abundance: SD of log ratio	1.5271995469936097	published methods
-SG-NEx sequins	miniQuant SR+LR	isoform fractions: gene TV	0.08432328122983951	published methods
-SG-NEx sequins	oarfish (coverage)	abundance: SD of log ratio	1.1697704571344074	published methods
-SG-NEx sequins	oarfish (coverage)	isoform fractions: gene TV	0.06675423992847856	published methods
-SG-NEx sequins	oarfish (truncation)	abundance: SD of log ratio	1.1480497679618262	published methods
-SG-NEx sequins	oarfish (truncation)	isoform fractions: gene TV	0.07028852960644165	published methods
+LRGASP CapTrap	IsoQuant	sd_log	1.0684702702782989	published methods
+LRGASP CapTrap	IsoQuant	tv	0.22667689907520125	published methods
+LRGASP CapTrap	JOLI, long reads	sd_log	1.084070059606852	JOLI, long reads
+LRGASP CapTrap	JOLI, long reads	tv	0.22508611096245448	JOLI, long reads
+LRGASP CapTrap	NanoCount	sd_log	1.4270490892876575	published methods
+LRGASP CapTrap	NanoCount	tv	0.23322749387188166	published methods
+LRGASP CapTrap	lr-kallisto	sd_log	1.5054299318401794	published methods
+LRGASP CapTrap	lr-kallisto	tv	0.38785352053256167	published methods
+LRGASP CapTrap	miniQuant	sd_log	1.7203938173250037	published methods
+LRGASP CapTrap	miniQuant	tv	0.23435407390331808	published methods
+LRGASP CapTrap	oarfish (coverage)	sd_log	1.6270497610318666	published methods
+LRGASP CapTrap	oarfish (coverage)	tv	0.23747846445523604	published methods
+LRGASP CapTrap	oarfish (truncation)	sd_log	1.0816435301467124	published methods
+LRGASP CapTrap	oarfish (truncation)	tv	0.2243134211001774	published methods
+LRGASP PacBio	IsoQuant	sd_log	1.0895771047964946	published methods
+LRGASP PacBio	IsoQuant	tv	0.3018115482077804	published methods
+LRGASP PacBio	JOLI, long reads	sd_log	1.1442699085046606	JOLI, long reads
+LRGASP PacBio	JOLI, long reads	tv	0.29903035470263056	JOLI, long reads
+LRGASP PacBio	NanoCount	sd_log	1.5363304291573676	published methods
+LRGASP PacBio	NanoCount	tv	0.37449042225050905	published methods
+LRGASP PacBio	lr-kallisto	sd_log	1.032149991478222	published methods
+LRGASP PacBio	lr-kallisto	tv	0.3281980962004536	published methods
+LRGASP PacBio	miniQuant	sd_log	1.616098548229256	published methods
+LRGASP PacBio	miniQuant	tv	0.34895261038056596	published methods
+LRGASP PacBio	oarfish (coverage)	sd_log	1.9461113397507488	published methods
+LRGASP PacBio	oarfish (coverage)	tv	0.37100427985278106	published methods
+LRGASP PacBio	oarfish (truncation)	sd_log	1.1437087651208604	published methods
+LRGASP PacBio	oarfish (truncation)	tv	0.2991910779669617	published methods
+SG-NEx SIRV E2	IsoQuant	sd_log	1.0365326387317069	published methods
+SG-NEx SIRV E2	IsoQuant	tv	0.2319325425205537	published methods
+SG-NEx SIRV E2	JOLI, long reads	sd_log	0.9575733002817005	JOLI, long reads
+SG-NEx SIRV E2	JOLI, long reads	tv	0.12138823319866593	JOLI, long reads
+SG-NEx SIRV E2	JOLI, short + long reads	sd_log	1.0724228549372776	JOLI, short + long reads
+SG-NEx SIRV E2	JOLI, short + long reads	tv	0.11481714180557766	JOLI, short + long reads
+SG-NEx SIRV E2	NanoCount	sd_log	1.3056564735341818	published methods
+SG-NEx SIRV E2	NanoCount	tv	0.23573475224333565	published methods
+SG-NEx SIRV E2	lr-kallisto	sd_log	2.0607643615456044	published methods
+SG-NEx SIRV E2	lr-kallisto	tv	0.23131986802829316	published methods
+SG-NEx SIRV E2	miniQuant	sd_log	1.5711810033986158	published methods
+SG-NEx SIRV E2	miniQuant	tv	0.21884534933780786	published methods
+SG-NEx SIRV E2	miniQuant, short + long reads	sd_log	1.706186554451229	published methods
+SG-NEx SIRV E2	miniQuant, short + long reads	tv	0.20387743258485735	published methods
+SG-NEx SIRV E2	oarfish (coverage)	sd_log	2.040938360230562	published methods
+SG-NEx SIRV E2	oarfish (coverage)	tv	0.13733563191290735	published methods
+SG-NEx SIRV E2	oarfish (truncation)	sd_log	0.956825621732429	published methods
+SG-NEx SIRV E2	oarfish (truncation)	tv	0.11767357235986071	published methods
+SG-NEx SIRV-4	IsoQuant	sd_log	1.4989792655066996	published methods
+SG-NEx SIRV-4	IsoQuant	tv	0.23616088824750703	published methods
+SG-NEx SIRV-4	JOLI, long reads	sd_log	1.3921081303840241	JOLI, long reads
+SG-NEx SIRV-4	JOLI, long reads	tv	0.13499634207028197	JOLI, long reads
+SG-NEx SIRV-4	JOLI, short + long reads	sd_log	1.5568004240591673	JOLI, short + long reads
+SG-NEx SIRV-4	JOLI, short + long reads	tv	0.1436948752647182	JOLI, short + long reads
+SG-NEx SIRV-4	NanoCount	sd_log	1.5923103388397284	published methods
+SG-NEx SIRV-4	NanoCount	tv	0.24060754001539766	published methods
+SG-NEx SIRV-4	lr-kallisto	sd_log	2.1389919326951614	published methods
+SG-NEx SIRV-4	lr-kallisto	tv	0.2651582166436847	published methods
+SG-NEx SIRV-4	miniQuant	sd_log	1.6938546259625469	published methods
+SG-NEx SIRV-4	miniQuant	tv	0.21557949977239543	published methods
+SG-NEx SIRV-4	miniQuant, short + long reads	sd_log	2.0580447216374833	published methods
+SG-NEx SIRV-4	miniQuant, short + long reads	tv	0.19577871703285502	published methods
+SG-NEx SIRV-4	oarfish (coverage)	sd_log	2.215151119383171	published methods
+SG-NEx SIRV-4	oarfish (coverage)	tv	0.2374479386761402	published methods
+SG-NEx SIRV-4	oarfish (truncation)	sd_log	1.3906899557971262	published methods
+SG-NEx SIRV-4	oarfish (truncation)	tv	0.14081881531521775	published methods
+SG-NEx sequins	IsoQuant	sd_log	1.2094099208600715	published methods
+SG-NEx sequins	IsoQuant	tv	0.07329949687034946	published methods
+SG-NEx sequins	JOLI, long reads	sd_log	1.1533112712669735	JOLI, long reads
+SG-NEx sequins	JOLI, long reads	tv	0.07108054803977666	JOLI, long reads
+SG-NEx sequins	JOLI, short + long reads	sd_log	1.384326429029526	JOLI, short + long reads
+SG-NEx sequins	JOLI, short + long reads	tv	0.06295259228666066	JOLI, short + long reads
+SG-NEx sequins	NanoCount	sd_log	1.3189569062959934	published methods
+SG-NEx sequins	NanoCount	tv	0.0848954929360324	published methods
+SG-NEx sequins	lr-kallisto	sd_log	1.2579223498910732	published methods
+SG-NEx sequins	lr-kallisto	tv	0.07947256782547213	published methods
+SG-NEx sequins	miniQuant	sd_log	1.213070172751318	published methods
+SG-NEx sequins	miniQuant	tv	0.09361004647326922	published methods
+SG-NEx sequins	miniQuant, short + long reads	sd_log	1.5271995469936097	published methods
+SG-NEx sequins	miniQuant, short + long reads	tv	0.08432328122983951	published methods
+SG-NEx sequins	oarfish (coverage)	sd_log	1.1697704571344074	published methods
+SG-NEx sequins	oarfish (coverage)	tv	0.06675423992847856	published methods
+SG-NEx sequins	oarfish (truncation)	sd_log	1.1480497679618262	published methods
+SG-NEx sequins	oarfish (truncation)	tv	0.07028852960644165	published methods
