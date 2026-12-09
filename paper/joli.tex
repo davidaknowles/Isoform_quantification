@@ -1,0 +1,112 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../figures/}}
+\title{JOLI: joint short- and long-read isoform quantification from bulk to cell-type atlases}
+\author{Draft}
+\date{\today}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Long reads identify isoforms but are sequenced at modest depth, and short reads are deep but rarely identify the isoform a fragment came from. We describe JOLI, a likelihood model that quantifies transcript abundances from short and long reads together, with learned read-end models for long reads, a fragment model for short reads, and a design prior that shares information across cell types. On spike-in benchmarks from two consortia, JOLI's long-read model matches the best published methods and adding short reads gives the most accurate isoform fractions on sequins and SIRV E2 mixes. With short and long reads from the same single nuclei or cells, short reads improve the prediction of held-out long reads at every long-read depth, in mouse cortex nuclei of two strains and in human PBMCs. Bulk long reads enter as mixtures over cell types with composition from gene-level deconvolution, which lets JOLI estimate cell-type isoform profiles from Smart-seq short reads and bulk long reads. In mouse brain these profiles recover the cell-type differential isoform usage measured by single-cell long reads (median Pearson correlation 0.67 of $\Delta\psi$), including in regions without any bulk long reads. A hierarchical logistic-normal posterior turns disagreement between library types into calibrated uncertainty.
+\end{abstract}
+
+\section{Introduction}
+Isoform quantification from short reads is limited by fragments that are compatible with several isoforms of a gene. Long-read sequencing (PacBio, Oxford Nanopore) reads full or near-full molecules, but at one to two orders of magnitude fewer molecules per sample, with platform-specific truncation and length biases. Many experiments now produce both, and large atlases contain isoform-informative short reads (Smart-seq2 and SMART-seq v4 single cells, split-pool single cells) for many cell types, while long reads exist mostly as bulk tissue libraries.
+
+Methods for long reads alone (oarfish, lr-kallisto, NanoCount, IsoQuant) model read placement and multimapping. Hybrid methods (miniQuant, MPAQT) combine the two platforms in a single sample. None of these handle the settings where the two platforms come from different cells or donors, or where long reads are bulk mixtures of the cell types that short reads resolve.
+
+JOLI models every library as a sample from shared transcript abundances of one or more units (samples, cell types, cell type by platform). Bias models are fitted jointly with abundances. A design prior on log abundances shares information across units, and bulk libraries are mixtures over units. We evaluate the model against spike-in truth, against held-out long reads in same-cell data, and against single-cell long-read truth in brain atlases, and we describe calibrated posterior uncertainty.
+
+\section{Results}
+
+\subsection{A joint likelihood for short and long reads}
+Units $k = 1, \dots, K$ have molar abundances $\theta_k \in \Delta^{T-1}$ over $T$ transcripts. A read of library $l$ falls in equivalence class (EC) $e$ with probability
+\begin{equation}
+P(e \mid l) = \sum_k \pi_{lk} \frac{\sum_{t \in e} \theta_{kt} c_{let}}{\sum_t \theta_{kt} b_{lt}},
+\end{equation}
+where $\pi_l \in \Delta^{K-1}$ are the read shares of units in library $l$ (one-hot for a library from one unit), $b_{lt}$ is the sampling rate of transcript $t$ in library $l$ (effective length for short reads, a poly(A) or primer rate for long reads) and $c_{let}$ is the compatibility weight of transcript $t$ for EC $e$, which carries the bias models. ECs are keyed by the transcripts a read is compatible with and by integer features of its alignments (read-end bins, fragment-length bins, alignment-score gaps), so the collapse is exact for any bias model that depends on those features. The normaliser is minorised by its tangent, giving monotone MM updates accelerated with SQUAREM or Anderson acceleration (Methods).
+
+Long reads are aligned to the transcriptome with minimap2. An anchored, censored-length read-end model describes how far reads stop from the 3' and 5' ends of each transcript, as a mixture of 3'- and 5'-anchored components with a molecule-length distribution, fitted with abundances (Methods). Alignments within 95\% of a read's best alignment score are kept and weighted by $\exp(-\Delta/5)$, with $\Delta$ the score gap, and the gap bin enters the EC key. Short-read fragments come from salmon's selective alignment, with a jointly fitted fragment-length distribution and relative-start coverage profile.
+
+For several units, the design prior models $\log \theta_{ut} = c_u + X_u B_t + \epsilon_{ut}$, where $X \in \mathbb{R}^{K \times D}$ codes the units' design (intercept, region or tissue, lineage, cell type), $B_t \in \mathbb{R}^D$ are effects of transcript $t$ with Gaussian priors, $c_u$ are free unit offsets and $\epsilon_{ut} \sim N(0, \tau^2)$. In the default model for unmatched short and long reads, short-read units are their cell type's long-read unit rescaled per gene, $\theta_{s,t} = R_{s,g(t)} \theta_{b(s),t}$, with $g(t)$ the gene of $t$ and $b(s)$ the base unit of short-read unit $s$, so short reads inform gene and pre-mRNA totals and long reads within-gene fractions. Bulk long-read libraries are mixtures over the base units of their tissue with composition $\pi_l$ fixed from a gene-level deconvolution against short-read gene profiles (Methods).
+
+\subsection{Spike-in benchmarks}
+We compared JOLI with oarfish (coverage and truncation models), lr-kallisto, NanoCount, IsoQuant and miniQuant on SG-NEx spike-ins (ONT direct cDNA, three replicates each of H9 with SIRV Set 4 and HEYA8 with sequins Mix A and SIRV Set 1 mix E2) and on LRGASP PacBio poly(A) and CapTrap libraries of WTC11 and H1 with SIRV Set 4 (Fig.~\ref{fig:spikeins}). With long reads alone, JOLI and oarfish's truncation model give nearly identical isoform fractions and are the most accurate methods on the SIRV mixes (median gene total variation, TV, of within-gene fractions 0.121 on SIRV E2 and 0.135 on SIRV-4 for JOLI); on sequins oarfish's coverage model is slightly better (0.067 against 0.071). On LRGASP PacBio, JOLI, oarfish with truncation and IsoQuant tie on isoform fractions (TV 0.299--0.302 poly(A), 0.224--0.227 CapTrap). Adding Illumina fragments and the PCR-cDNA library to the joint fit gives the most accurate isoform fractions on sequins (0.063) and SIRV E2 (0.115) but not on SIRV-4 (0.144). The information from short reads enters through shared gene totals: in a fit pooling all replicates, a model that shares within-gene fractions but gives each library its own gene totals is no better than long reads alone (SIRV E2 0.225 against 0.226), while sharing gene totals gives 0.131.
+
+On abundance across a mix, JOLI is at the level of the best methods once transcripts below the libraries' size selection are excluded: two SIRV Set 4 transcripts of 161 and 189 nucleotides receive no reads in the LRGASP libraries, and the maximum-likelihood estimate places them at zero, which a log-scale abundance metric penalises heavily (standard deviation of log ratios over the 67 detectable isoforms, PacBio, 1.08--1.18 for JOLI, 1.07--1.11 for IsoQuant, 0.98--1.09 for lr-kallisto).
+
+\subsection{Short reads improve long-read prediction in same-cell data}
+Spike-ins measure accuracy on a few synthetic genes. To test what short reads add for endogenous transcripts, we used Parse Evercode short reads and Oxford Nanopore long reads of the same nuclei or cells (IGVF mouse cortex nuclei of C57BL/6J and CAST/EiJ mice, each against its own strain reference; SCOTCH human PBMC) and held out 10\% of long-read molecules per cell type (Fig.~\ref{fig:samecell}). Against long reads alone with the same design prior across cell types, JOLI with short reads gains 0.043, 0.016 and 0.011 nats per held-out molecule at 5\%, 25\% and 90\% long-read training in B6J nuclei (within gene 0.031, 0.010, 0.006), 0.040, 0.011 and 0.007 in CAST/EiJ nuclei and 0.090, 0.026 and 0.014 in PBMCs. Sharing one profile between short- and long-read units gains more at low long-read depth but loses within genes at full depth. In contrast, when short and long reads come from different donors (Parse PBMC short reads, 10x Kinnex long reads), no model with short reads improved held-out long-read prediction beyond the gain of the design prior on long reads alone (+0.011 per molecule at 1\% training).
+
+\subsection{Cell-type isoform profiles from Smart-seq short reads and bulk long reads}
+We built a mouse brain atlas from SMART-seq v4 neurons (Allen Institute, glutamatergic and GABAergic, visual cortex and hippocampus), Tabula Muris Senis Smart-seq2 glia and striatal and cerebellar neurons, and ENCODE PacBio libraries of cortex and hippocampus, and scored it against single-cell long reads of the same regions and classes (Joglekar et al.\ 2024; two replicate mice). Absolute isoform fractions differ between platforms (median gene TV 0.145, against 0.04 between the truth replicates), but differential isoform usage of each class against the other classes of its region is recovered: median Pearson correlation of $\Delta\psi$ 0.674 and sign agreement 0.84 for the consensus profiles (Fig.~\ref{fig:atlas}c), where bulk long reads alone give 0 by construction. Replacing the 50 cortex and 16 hippocampus Tabula Muris Senis neurons with 300 SMART-seq v4 neurons per class raised the cortex neuron correlation from 0.53 to 0.71. Regions without bulk long reads are predicted nearly as well (striatum 0.66, cerebellum 0.55, against 0.72 for cortex and hippocampus), and holding out a region's bulk libraries leaves its differential usage unchanged (cortex 0.715 to 0.710) while its absolute fractions get worse (gene TV 0.159 to 0.181). Differential usage improves with the short-read weight and absolute fractions get worse (Fig.~\ref{fig:atlas}a); choosing the weight on one truth replicate transfers to the other.
+
+In human brain (SMART-seq v4 nuclei of cingulate and motor cortex, ENCODE PacBio of dorsolateral prefrontal cortex, single-nucleus PacBio and ONT truth of frontal cortex from Hardwick et al.\ 2022), the two truth donors disagree on absolute isoform fractions more than cell classes differ, so we scored differential usage against each donor with the other donor's truth as a ceiling (Fig.~\ref{fig:atlas}b). JOLI reaches median $\Delta\psi$ correlation 0.15 on either donor, against a ceiling of 0.18 and 0.45. Restricting the short reads to the areas nearest the bulk tissue improved the correlation from 0.13, and the short-read weight had no effect between 0.03 and 3.
+
+\subsection{Calibrated uncertainty}
+We compared posterior approximations for within-gene fractions against Metropolis sampling, gene by gene, with each gene's likelihood conditional on the fitted abundances of all other transcripts. A logistic-normal Laplace approximation matches the sampled posterior (median ratio of standard deviations 1.00), while a mean-field Dirichlet approximation, as used by salmon's variational Bayes, is too narrow for a tenth of transcripts (ratio 0.78) and up to 40\% too narrow in simulations with shared ECs. The prior (Dirichlet or logistic normal) does not matter at these depths. Read-sampling posteriors are, however, far narrower than the errors against spike-in truth (90\% intervals cover 1--4\% of true SIRV fractions for the joint fit), because the errors are biases shared by replicates. A hierarchical logistic normal, in which each library type has its own within-gene profile around the shared one with Student-t deviations of scale $\tau$ chosen by the marginal likelihood, turns disagreement between library types into interval width and covers 84--98\% of true fractions with 90\% intervals. [Atlas: bootstrap intervals for $\Delta\psi$ and their calibration against the truth replicates, in progress.]
+
+\section{Discussion}
+JOLI separates what each platform measures well. Long reads fix within-gene isoform structure, short reads fix gene totals and coverage, and the two meet through shared gene totals when they come from the same molecules or cells. When they come from different donors, gene totals differ and short reads add little beyond sharing information across cell types; this is a property of the data, and held-out evaluations should use a long-read-only control with the same prior to separate the two effects. Bulk long-read libraries become informative about cell types once their composition is fixed from gene-level deconvolution, and cell-type differential usage then comes mostly from short reads and the shared design prior, while the bulk libraries anchor absolute fractions. Two limitations stand out. Absolute isoform fractions remain platform dependent (gene TV 0.15 against single-cell long reads in mouse brain), and posterior uncertainty from read sampling alone is overconfident; disagreement between library types is a usable estimate of model error.
+
+\section{Methods}
+
+\subsection{Likelihood and optimisation}
+For unit abundances $\theta \in \mathbb{R}_+^{K \times T}$ the log posterior is $\sum_l \sum_e n_{le} \log P(e \mid l) + \log p(\theta)$, with $n_{le}$ the count of EC $e$ in library $l$. With one-hot $\pi$ the normaliser term $-N_l \log \sum_t \theta_{kt} b_{lt}$, $N_l = \sum_e n_{le}$, is minorised by its tangent, which gives $\theta_{kt} = (Z_{kt} + a_{kt})/(D_{kt} + \lambda_k)$ with $Z_{kt}$ the expected reads of unit $k$ on transcript $t$ summed over libraries, $D_{kt} = \sum_l N_l b_{lt} / \sum_{t'} \theta_{kt'} b_{lt'}$, $a$ Dirichlet pseudo-counts and $\lambda_k$ a Lagrange multiplier. With mixtures, read-share weights keep each unit normalised by its own rate, so steps stay monotone with fixed $\pi$. Iterates use SQUAREM (scheme S3) with a fallback to the plain MM step when the extrapolation lowers the log posterior, or Anderson acceleration for pooled fits. After convergence transcripts with fewer than 0.01 expected reads are set to zero and one more step is run. Bias models are fitted by alternating their M-steps with warm-started abundance runs (8 outer iterations).
+
+\subsection{Long-read read-end model and alignment scores}
+A read aligned to transcript $t$ of length $L_t$ on $[s, e)$ leaves $d_5 = s$ and $d_3 = L_t - e$ bases uncovered. The anchored model is a mixture over anchors $a \in \{3', 5'\}$ with weights $\pi_a$. For a 3'-anchored read, $d_3 \sim q_a(\cdot \mid L_t)$, a binned end profile truncated at $L_t$, the molecule length $R$ has a binned density $g$, $m = L_t - d_3$ and
+\begin{equation}
+P(d_5, d_3 \mid t) = q_a(d_3 \mid L_t) \left[ S(m - \delta)\, \epsilon(d_5) 1\{d_5 < \delta\} + g(m - d_5) 1\{d_5 \ge \delta\} \right],
+\end{equation}
+with $S$ the survival function of $g$, $\epsilon$ a distribution over $[0, \delta)$ and $\delta = 50$; the 5'-anchored component swaps the ends. The M-step updates $\pi_a$ from responsibilities, $q_a$ by a truncated-multinomial fixed point, $\epsilon$ by a weighted histogram and $g$ by the self-consistency estimator with full-length reads right-censored. Alignments within 95\% of a read's best minimap2 score are kept with weight $\exp(-\Delta/D)$, $D = 5$, where $\Delta$ is the gap to the best score; the gap bin is an EC feature.
+
+\subsection{Short-read fragment model}
+Fragment alignments from salmon (\texttt{--writeMappings}) carry the fragment length $f$ and the relative start position. The fragment model has a fragment-length distribution $p_f$ and a coverage profile over relative start bins; compatibility weights are $c_{et} = p_f(f)\, h(\text{start}/L_t)$ and effective lengths $b_t = \sum_f p_f(f) (L_t - f + 1)$, both refitted in the outer loop.
+
+\subsection{Design prior and gene-level short-read units}
+For base units $u$ with design rows $X_u \in \mathbb{R}^D$, $\log \theta_{ut} = c_u + X_u B_t + \epsilon_{ut}$, $B_{dt} \sim N(0, \sigma_d^2)$ (flat for the intercept), $\epsilon_{ut} \sim N(0, \tau^2)$. The M-step alternates a closed-form ridge solve for $(c, B)$ shared by all transcripts with per-entry updates of $\log \theta$ given by the Lambert W function. Short-read units are rescaled base units, $\theta_{s,t} = a_s R_{j,g(t)} \theta_{b(s),t}$, with one per-gene platform profile $R_j$ shared by all short-read units and a unit factor $a_s$; unspliced (pre-mRNA) targets form groups of their own. Defaults: $\tau = 1$, region and lineage standard deviation 2, cell-type standard deviation 1, short-read counts multiplied by a weight of 0.3.
+
+\subsection{Composition of bulk long-read libraries}
+Each bulk library's composition over the base units of its tissue is estimated by a Poisson mixture on gene counts. Short-read gene profiles per group come from reads in ECs whose targets are all spliced isoforms of one gene, divided by the gene's effective length; the bulk profile is the long-read fit of the tissue summed per gene. Subtype groups (for example glutamatergic and GABAergic neurons) are separate components summed per class. The composition is fixed during the joint fit as read shares.
+
+\subsection{Held-out long-read evaluation}
+A fixed random 10\% of each cell type's long-read molecules is held out and a fraction of the rest is used for training. Every fit is scored on the held-out ECs with positive probability under all fits (98--99\% of molecules), as log-likelihood per molecule relative to a long-read-only fit with the same design prior; within-gene scores condition on the gene for reads in one-gene ECs.
+
+\subsection{Atlas evaluation}
+Truth profiles are single-cell long-read counts aggregated per region, class and replicate mouse (mouse brain) or long-read fits of single-nucleus PacBio and ONT molecules per class and donor (human brain). For each region and class, genes whose truth isoform fractions differ from the mean of the region's other classes by gene TV at least 0.2 (at least 100 truth molecules) are scored by the Pearson correlation of $\Delta\psi$ over their transcripts and by sign agreement on each gene's most-changed transcript.
+
+\subsection{Posterior approximations}
+For a gene with $T$ isoforms, libraries $l$ with one-gene EC counts $n_{le}$, compatibility weights $C_l \in \mathbb{R}^{E_l \times T}$ and rates $b_l \in \mathbb{R}^T$, the log-likelihood of the gene's absolute abundances $\theta = \exp(\eta)$, conditional on the fitted abundances of all other transcripts, is $\sum_l [\sum_e n_{le} \log (C_{le} \cdot \theta) - N_l \log (b_l \cdot \theta + R_l)]$, with $R_l$ the fitted mass of all other transcripts in library $l$ and $N_l$ its total count. Priors apply to the within-gene fractions $\mathrm{softmax}(\eta)$. The Laplace approximation uses the mode and a numerical Hessian; the reference is random-walk Metropolis with a proposal from the Laplace covariance. In the hierarchical model each library has logits $\eta + \delta_l$ with zero-mean $\delta_l$ (shared gene totals) and Student-t deviations as a scale mixture, $\delta_{li} \mid \lambda_{li} \sim N(0, \tau^2/\lambda_{li})$, $\lambda_{li} \sim \mathrm{Gamma}(\nu/2, \nu/2)$, $\nu = 3$; EM alternates $E[\lambda_{li}] = (\nu + 1)/(\nu + \delta_{li}^2/\tau^2)$ with the Gaussian mode, the Laplace covariance is taken conditional on $\lambda$, and $\tau$ maximises the Laplace evidence summed over genes.
+
+\section*{Figures}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{fig1_spikeins.pdf}
+\caption{Spike-in benchmarks. Top, median gene total variation of within-gene isoform fractions against the known mixes; bottom, standard deviation of log ratios of estimated to true abundance across each mix. SG-NEx: ONT direct cDNA (methods with SR+LR also use Illumina reads and, for JOLI, the PCR-cDNA library). LRGASP: PacBio poly(A) and CapTrap, WTC11 and H1, scored on the 67 SIRV Set 4 isoforms with reads. Large points are means over replicates, small points replicates.}
+\label{fig:spikeins}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{fig2_samecell.pdf}
+\caption{Same-cell short and long reads. Gain in held-out long-read log-likelihood per molecule over long reads alone with the same design prior, by the fraction of long-read molecules used for training. Top, all held-out molecules; bottom, within gene.}
+\label{fig:samecell}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.8\textwidth]{fig3a_srweight.pdf}\\
+\includegraphics[width=0.8\textwidth]{fig3b_human.pdf}\\
+\includegraphics[width=\textwidth]{fig3c_mouse.pdf}
+\caption{Cell-type isoform profiles from Smart-seq short reads and bulk long reads. (a) Median $\Delta\psi$ correlation against each truth replicate and gene TV against the pooled truth, by short-read weight, mouse and human brain. (b) Human brain, $\Delta\psi$ correlation per class against each truth donor; grey, the other donor's truth. (c) Mouse brain, $\Delta\psi$ correlation per region and class against single-cell long reads.}
+\label{fig:atlas}
+\end{figure}
+
+\end{document}
