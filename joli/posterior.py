@@ -269,10 +269,11 @@ def bootstrap(libs, prior, n=200, seed=0):
 
 # ------------------------------------------------------------------ hierarchical logistic normal
 
-def log_post_hier(x, libs, prior, tau, weights=None, nu=None):
+def log_post_hier(x, libs, prior, tau, weights=None, nu=None, lam=None):
     """
-    nu: None for Gaussian deviations; a number for Student-t deviations (experimental: the t log density is not
-    concave beyond |delta| = sqrt(nu) tau, so hier_laplace's Hessian can be indefinite) with nu degrees of freedom and scale tau on
+    lam: (L, T) per-component precision weights of Gaussian deviations, delta_li ~ N(0, tau^2 / lam_li) (the
+    conditional Gaussian of the t scale mixture; default 1).
+    nu: None for Gaussian deviations; a number for the Student-t density with nu degrees of freedom and scale tau on
     every component of delta_l (heavy tails absorb the few transcripts on which libraries disagree by many log units,
     e.g. near-zero isoforms), normalised per component so the evidence can compare tau.
     Libraries with their own within-gene profiles around a shared one: theta_l = softmax(eta + delta_l), centred
@@ -296,8 +297,10 @@ def log_post_hier(x, libs, prior, tau, weights=None, nu=None):
         g[T + l * T:T + (l + 1) * T] += gz
         dc = D[l] - D[l].mean()
         if nu is None:
-            lp += -0.5 * dc @ dc / tau ** 2 - 0.5 * (T - 1) * np.log(2 * np.pi * tau ** 2)
-            g[T + l * T:T + (l + 1) * T] += -dc / tau ** 2
+            lw = np.ones(T) if lam is None else lam[l]
+            lp += -0.5 * (lw * dc) @ dc / tau ** 2 - 0.5 * (T - 1) * np.log(2 * np.pi * tau ** 2)
+            gd = -lw * dc / tau ** 2
+            g[T + l * T:T + (l + 1) * T] += gd - gd.mean()
         else:
             q = 1.0 + dc * dc / (nu * tau ** 2)
             lp += (-(nu + 1) / 2 * np.log(q)).sum() + (T - 1) * (gammaln((nu + 1) / 2) - gammaln(nu / 2)
@@ -326,17 +329,37 @@ def _prior_eta(eta, prior):
     return lp - 0.5 * m * m, g - m / T
 
 
-def hier_laplace(libs, prior, tau, n=2000, seed=0, weights=None, return_evidence=False, nu=None):
+def hier_laplace(libs, prior, tau, n=2000, seed=0, weights=None, return_evidence=False, nu=None,
+                 em_iter=100, em_tol=1e-4):
     """
     Laplace approximation of the hierarchical model: draws of the shared profile softmax(eta) from the eta block of
     N(x_hat, H^-1), and optionally the Laplace log marginal likelihood (evidence) for choosing tau.
+
+    With nu, deviations are Student-t as a scale mixture of normals, delta_li | lam_li ~ N(0, tau^2 / lam_li),
+    lam_li ~ Gamma(nu / 2, rate nu / 2): EM alternates E[lam_li | delta] = (nu + 1) / (nu + delta_li^2 / tau^2) with
+    the Gaussian mode given lam, converging to the t posterior mode; the Laplace covariance is that of the Gaussian
+    conditional on lam (positive definite, unlike the t Hessian beyond |delta| = sqrt(nu) tau), and the evidence uses
+    the t density at the mode with that curvature. Transcripts on which libraries disagree by many log units get
+    small lam instead of inflating tau for all.
     """
     L = len(libs)
     T = libs[0][1].shape[1]
-    f = lambda x: tuple(-v for v in log_post_hier(x, libs, prior, tau, weights, nu))
-    x0 = np.r_[_mode(libs, prior, weights=weights), np.zeros(L * T)]
-    r = minimize(f, x0, jac=True, method="L-BFGS-B", options={"maxiter": 5000, "gtol": 1e-8})
+    lam = None
+    obj = lambda lw: (lambda x: tuple(-v for v in log_post_hier(x, libs, prior, tau, weights, None, lw)))
+    x = np.r_[_mode(libs, prior, weights=weights), np.zeros(L * T)]
+    r = minimize(obj(None), x, jac=True, method="L-BFGS-B", options={"maxiter": 5000, "gtol": 1e-8})
     x = r.x
+    if nu is not None:
+        for _ in range(em_iter):
+            D = x[T:].reshape(L, T)
+            dc = D - D.mean(axis=1, keepdims=True)
+            new = (nu + 1) / (nu + dc * dc / tau ** 2)
+            done = lam is not None and np.abs(new - lam).max() < em_tol
+            lam = new
+            r = minimize(obj(lam), x, jac=True, method="L-BFGS-B", options={"maxiter": 5000, "gtol": 1e-8})
+            x = r.x
+            if done:
+                break
     d = len(x)
     H = np.zeros((d, d))
     h = 1e-5
@@ -344,8 +367,8 @@ def hier_laplace(libs, prior, tau, n=2000, seed=0, weights=None, return_evidence
         e1, e2 = x.copy(), x.copy()
         e1[j] += h
         e2[j] -= h
-        H[:, j] = (log_post_hier(e1, libs, prior, tau, weights, nu)[1]
-                   - log_post_hier(e2, libs, prior, tau, weights, nu)[1]) / (2 * h)
+        H[:, j] = (log_post_hier(e1, libs, prior, tau, weights, None, lam)[1]
+                   - log_post_hier(e2, libs, prior, tau, weights, None, lam)[1]) / (2 * h)
     H = -(H + H.T) / 2
     w, V = np.linalg.eigh(H)
     w = np.maximum(w, 1e-8)
@@ -354,5 +377,6 @@ def hier_laplace(libs, prior, tau, n=2000, seed=0, weights=None, return_evidence
     draws = softmax(rng.multivariate_normal(x[:T], cov[:T, :T], size=n), axis=1)
     if not return_evidence:
         return draws
-    evidence = -r.fun + 0.5 * d * np.log(2 * np.pi) - 0.5 * np.log(w).sum()
+    lp = log_post_hier(x, libs, prior, tau, weights, nu)[0]      # Gaussian or t density at the mode
+    evidence = lp + 0.5 * d * np.log(2 * np.pi) - 0.5 * np.log(w).sum()
     return draws, evidence
