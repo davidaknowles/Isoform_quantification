@@ -437,6 +437,17 @@ Over LR alone on molecules it can score (91–99%): joint_dgene +0.012 / +0.003 
 
 The design-prior joint fit (SR units = LR units rescaled per gene) beats the design-prior LR control at every LR depth in both same-cell data sets, overall and within gene, most when long reads are sparse; the shared-profile fit gains overall at low depth but is not consistent within gene. Default for same-cell data: joint_dgene.
 
+### 2026-12-09 Atlas bootstrap: Δψ intervals and confident calls
+
+Mouse brain atlas (Allen default, SR weight 0.3), whole fit (bias models included) redone on Bayesian-bootstrap replicates (`fit.py boot=<seed>`: every library's EC counts times Gamma(n_e, 1) / n_e, and with `boot_libs=1` one Gamma(1, 1) weight per library), 16 with read + library weights and 8 with read weights only; `boot_diu.py` builds 90% intervals of the consensus Δψ (point estimate plus the replicates' 5% and 95% deviations) on evaluate.py's DIU genes and scores them against the Joglekar truth (pooled; M1 and M2 alike):
+
+| bootstrap | coverage of truth Δψ | median width | genes with interval excluding 0 | sign agreement, confident | sign agreement, others |
+|---|---|---|---|---|---|
+| reads | 0.085 | 0.013 | 95% | 0.864 | 0.510 |
+| reads + libraries | 0.200 | 0.041 | 85% | 0.894 | 0.571 |
+
+As on the spike-ins, sampling intervals are far narrower than the differences from the single-cell truth (coverage 9–20%), but they rank calls: genes whose interval excludes 0 get the direction of the cell-type change right 89% of the time against 57% for the rest, and library weights separate the two groups better than read weights alone. Figure 4b, paper results updated.
+
 ### 2026-12-08 Student-t library deviations as a scale mixture of normals
 
 `hier_laplace(..., nu=3)`: delta_li | lam_li ~ N(0, tau^2 / lam_li), lam_li ~ Gamma(nu/2, rate nu/2) (marginally Student-t, scale tau); EM alternates E[lam_li | delta] = (nu + 1) / (nu + delta_li^2 / tau^2) and the Gaussian mode given lam (converging to the t posterior mode); Laplace covariance from the conditional Gaussian (positive definite); evidence = t density at the mode + Laplace volume. Same SG-NEx gene problems and summary as the calibration entry below.

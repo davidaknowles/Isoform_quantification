@@ -15,9 +15,11 @@ letters. Writes figures/<name>.pdf and .png (300 dpi) and the plotted values as 
                  donor by short-read weight; (e) human Δψ correlation per class, frontal and all-area short reads,
                  with the other donor's truth as ceiling.
   fig4_uncertainty  SG-NEx spike-ins: (a) posterior SD of within-gene fractions relative to MCMC (10/50/90%
-                 quantiles over transcripts) per approximation; (b) 90% interval coverage of the true fraction against
+                 quantiles over transcripts) per approximation; (c) 90% interval coverage of the true fraction against
                  median interval width for tempered short reads and the hierarchical model (Gaussian and Student-t
-                 deviations) over their weight / tau grids.
+                 deviations) over their weight / tau grids; (b) mouse brain atlas, sign agreement with the
+                 single-cell truth of Δψ calls whose bootstrap 90% interval excludes or includes 0 (fit.py boot refits:
+                 read weights, and read + library weights; boot_diu.py).
 
 Colours: the validated categorical palette (dataviz skill reference palette, light mode), fixed order; published
 methods and reference marks in dark grey.
@@ -309,10 +311,11 @@ def fig4(out):
           + geom_hline(yintercept=1, color="black", size=0.4)
           + geom_linerange(aes(ymin="q10", ymax="q90"), size=0.8, position=position_dodge(width=0.5))
           + geom_point(aes(y="q50"), size=2.4, position=position_dodge(width=0.5))
-          + scale_y_log10(breaks=[0.5, 0.75, 1, 1.5, 2, 4], labels=lambda b: [f"{x:g}" for x in b])
+          + scale_y_log10(breaks=[0.5, 1, 2, 4], labels=lambda b: [f"{x:g}" for x in b])
           + coord_flip()
           + scale_color_manual(values={"Long reads": BLUE, "Short + long reads": ORANGE})
-          + labs(y="Posterior SD / MCMC posterior SD (10%, 50%, 90%)", x="") + PUB)
+          + guides(color=guide_legend(nrow=2))
+          + labs(y="Posterior SD / MCMC SD", x="") + PUB)
     pa = letter(pa, "a")
 
     c = pd.read_csv(P / "calibration_summary.tsv", sep="\t")
@@ -335,9 +338,24 @@ def fig4(out):
           + scale_color_manual(values=fam_col)
           + guides(color=guide_legend(nrow=2))
           + labs(x="Median width of 90% interval (log scale)", y="Coverage of true fraction") + PUB)
-    pb = letter(pb, "b")
-    save(lambda: pa / pb, pd.concat([q.assign(panel="a"), c.assign(panel="b")], ignore_index=True), out,
-         "fig4_uncertainty", WIDTH, 6.0)
+    pb = letter(pb, "c")
+
+    bt = pd.read_csv(J / "mouse_brain_allen/boot/diu.tsv", sep="\t")
+    bt = bt[bt.truth == "all"].melt(id_vars=["boot", "confident_share"],
+                                    value_vars=["sign_agree_confident", "sign_agree_other"], var_name="calls")
+    bt["calls"] = bt["calls"].map({"sign_agree_confident": "Interval excludes 0", "sign_agree_other": "Interval includes 0"})
+    bt["boot"] = bt["boot"].map({"read": "Reads", "lib": "Reads + libraries"})
+    pc = (ggplot(bt, aes("value", "calls", color="boot"))
+          + geom_vline(xintercept=0.5, color="black", size=0.4, linetype="dashed")
+          + geom_point(size=2.6, position=position_dodge(width=0.5))
+          + scale_x_continuous(limits=(0.4, 1.0), breaks=[0.4, 0.6, 0.8, 1.0],
+                               labels=lambda b: [f"{x:g}" for x in b])
+          + scale_color_manual(values={"Reads": DARK, "Reads + libraries": BLUE})
+          + guides(color=guide_legend(nrow=2))
+          + labs(x="Δψ sign agreement with truth", y="") + PUB)
+    pc = letter(pc, "b")
+    save(lambda: (pa | pc) / pb, pd.concat([q.assign(panel="a"), c.assign(panel="b"), bt.assign(panel="c")],
+                                         ignore_index=True), out, "fig4_uncertainty", WIDTH, 6.6)
 
 
 def main(out_dir=Path(__file__).resolve().parents[2] / "figures"):
