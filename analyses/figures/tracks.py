@@ -236,67 +236,98 @@ def fraction_panel(fr, order, colors, base, labels=None):
             + labs(x="", y="Fraction of gene") + base + theme(axis_text_x=element_text(size=7)))
 
 
+OTHER = "#8c8c8c"
+
+
 def lr_panel(reads, txmap, colors, cx, base, n_max=60, seed=0, ylab="Long reads"):
-    """Long reads as genomic blocks joined by thin lines, one per row, sorted by isoform and start."""
+    """
+    Long reads as genomic blocks joined by thin lines, one per row, sorted by isoform and start. With a `group`
+    column, one facet row per group (each sampled to n_max reads). Labels not in `colors` (other isoforms) are
+    drawn in dark grey, 'ambiguous' in light grey.
+    """
     rng = np.random.default_rng(seed)
-    r = reads.copy()
-    if len(r) > n_max:
-        # keep every isoform represented: sample proportionally with at least 2 reads per label
-        parts = []
-        for lab, d in r.groupby("label"):
-            k = max(2, int(round(n_max * len(d) / len(r))))
-            parts.append(d.iloc[rng.permutation(len(d))[:k]])
-        r = pd.concat(parts)
-    r = r.assign(order_key=r.label.map(lambda x: (x == "ambiguous", x)))
-    r = r.sort_values(["order_key", "tstart"]).reset_index(drop=True)
+    r0 = reads.copy()
+    if "group" not in r0:
+        r0["group"] = ""
+    r0["label"] = np.where(r0.label.isin(list(colors)) | (r0.label == "ambiguous"), r0.label, "other")
     blocks, lines = [], []
-    for i, row in r.iterrows():
-        bl = txmap.blocks(row.tx, row.tstart, row.tend)
-        if not bl:
-            continue
-        y = len(r) - i
-        lines.append({"x": cx(bl[0][0]), "xend": cx(bl[-1][1]), "y": y, "label": row.label})
-        for a, b in bl:
-            blocks.append({"xmin": cx(a), "xmax": cx(b), "ymin": y - 0.38, "ymax": y + 0.38, "label": row.label})
+    for grp, r in r0.groupby("group", sort=False):
+        if len(r) > n_max:
+            parts = []
+            for lab, d in r.groupby("label"):
+                k = max(2, int(round(n_max * len(d) / len(r))))
+                parts.append(d.iloc[rng.permutation(len(d))[:k]])
+            r = pd.concat(parts)
+        rank = {lab: i for i, lab in enumerate(list(colors) + ["other", "ambiguous"])}
+        r = r.assign(o=r.label.map(rank)).sort_values(["o", "tstart"]).reset_index(drop=True)
+        for i, row in r.iterrows():
+            bl = txmap.blocks(row.tx, row.tstart, row.tend)
+            if not bl:
+                continue
+            y = len(r) - i
+            lines.append({"group": grp, "x": cx(bl[0][0]), "xend": cx(bl[-1][1]), "y": y, "label": row.label})
+            for a, b in bl:
+                blocks.append({"group": grp, "xmin": cx(a), "xmax": cx(b), "ymin": y - 0.38, "ymax": y + 0.38,
+                               "label": row.label})
     B, L = pd.DataFrame(blocks), pd.DataFrame(lines)
-    cols = dict(colors, ambiguous=AMBIG)
-    return (ggplot()
-            + geom_segment(L, aes(x="x", xend="xend", y="y", yend="y", color="label"), size=0.15)
-            + geom_rect(B, aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="label"))
-            + scale_fill_manual(values=cols) + scale_color_manual(values=cols) + guides(fill=False, color=False)
-            + scale_y_continuous(breaks=[]) + xscale(cx.lo, cx.hi) + labs(x="", y=ylab) + base
-            + theme(axis_ticks_major_x=element_blank(), panel_grid_major=element_blank()))
+    order = list(pd.unique(r0.group))
+    for d in (B, L):
+        d["group"] = pd.Categorical(d.group, categories=order)
+    cols = dict(colors, ambiguous=AMBIG, other=OTHER)
+    p = (ggplot()
+         + geom_segment(L, aes(x="x", xend="xend", y="y", yend="y", color="label"), size=0.15)
+         + geom_rect(B, aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="label"))
+         + scale_fill_manual(values=cols) + scale_color_manual(values=cols) + guides(fill=False, color=False)
+         + scale_y_continuous(breaks=[]) + xscale(cx.lo, cx.hi) + labs(x="", y=ylab) + base
+         + theme(axis_ticks_major_x=element_blank(), panel_grid_major=element_blank()))
+    if len(order) > 1 or order[0]:
+        p = p + facet_grid("group ~ .", scales="free_y") + theme(strip_text_y=element_text(angle=0, ha="left"))
+    return p
 
 
-def sr_panel(cov, junc, cx, base, min_frac=0.02, color="#4d4d4d", ylab="Short-read\ncoverage", xlab=""):
-    """Coverage area with junction arcs above (half ellipses, height ~ count), junctions with at least min_frac of the
-    largest count, labelled in compact numbers."""
-    c = cov.assign(x=cx(cov.pos))
-    ymax = c.depth.max() if len(c) else 1
-    arcs, labs_ = [], []
-    j = junc
-    if len(j):
-        top = j["count"].max()
-        j = j[j["count"] >= min_frac * top].sort_values("donor")
-        for k, (a, b, n) in enumerate(j[["donor", "acceptor", "count"]].itertuples(index=False)):
-            a, b = float(cx(a)), float(cx(b))
-            h = ymax * (0.12 + 0.35 * n / top)
-            t = np.linspace(0, np.pi, 40)
-            up = k % 2 == 0                       # alternate above and below the track, as in sashimi plots
-            base0 = ymax * 1.02 if up else -ymax * 0.02
-            sgn = 1 if up else -1
-            arcs.append(pd.DataFrame({"x": (a + b) / 2 - (b - a) / 2 * np.cos(t), "y": base0 + sgn * h * np.sin(t),
-                                      "j": k}))
-            labs_.append({"x": (a + b) / 2, "y": base0 + sgn * h, "n": compact(n), "va": "bottom" if up else "top"})
-    p = (ggplot(c, aes("x", "depth"))
+def sr_panel(tracks, cx, base, min_frac=0.02, color="#4d4d4d", ylab="Short-read\ncoverage", xlab=""):
+    """
+    Coverage areas with junction arcs (half ellipses, height ~ count, alternating above and below the track as in
+    sashimi plots), junctions with at least min_frac of the group's largest count, labelled in compact numbers.
+    tracks: {group: (coverage DataFrame pos, depth; junctions DataFrame donor, acceptor, count)}; one facet row per
+    group when there are several (free y scales).
+    """
+    covs, arcs, labs_ = [], [], []
+    for grp, (cov, junc) in tracks.items():
+        c = cov.assign(x=cx(cov.pos), group=grp)
+        covs.append(c)
+        ymax = c.depth.max() if len(c) and c.depth.max() > 0 else 1
+        if len(junc):
+            top = junc["count"].max()
+            j = junc[junc["count"] >= min_frac * top].sort_values("donor")
+            for k, (a, b, n) in enumerate(j[["donor", "acceptor", "count"]].itertuples(index=False)):
+                a, b = float(cx(a)), float(cx(b))
+                h = ymax * (0.12 + 0.35 * n / top)
+                t = np.linspace(0, np.pi, 40)
+                up = k % 2 == 0
+                base0 = ymax * 1.02 if up else -ymax * 0.02
+                sgn = 1 if up else -1
+                arcs.append(pd.DataFrame({"x": (a + b) / 2 - (b - a) / 2 * np.cos(t),
+                                          "y": base0 + sgn * h * np.sin(t), "j": f"{grp}_{k}", "group": grp}))
+                labs_.append({"x": (a + b) / 2, "y": base0 + sgn * h, "n": compact(n),
+                              "va": "bottom" if up else "top", "group": grp})
+    order = list(tracks)
+    C = pd.concat(covs)
+    C["group"] = pd.Categorical(C.group, categories=order)
+    p = (ggplot(C, aes("x", "depth"))
          + geom_ribbon(aes(ymin=0, ymax="depth"), fill=color, color=None)
          + scale_y_continuous(breaks=lambda lim: [v for v in few_pos(lim)], labels=lambda b: [compact(v) for v in b],
-                              expand=(0.12, 0))
+                              expand=(0.15, 0))
          + xscale(cx.lo, cx.hi) + labs(x=xlab, y=ylab) + base + theme(panel_grid_major=element_blank()))
     if arcs:
-        L = pd.DataFrame(labs_)
-        p = p + geom_path(pd.concat(arcs), aes("x", "y", group="j"), color="black", size=0.35)
+        A = pd.concat(arcs)
+        A["group"] = pd.Categorical(A.group, categories=order)
+        Lb = pd.DataFrame(labs_)
+        Lb["group"] = pd.Categorical(Lb.group, categories=order)
+        p = p + geom_path(A, aes("x", "y", group="j"), color="black", size=0.35)
         for va in ("bottom", "top"):
-            if (L.va == va).any():
-                p = p + geom_text(L[L.va == va], aes("x", "y", label="n"), size=6.5, va=va)
+            if (Lb.va == va).any():
+                p = p + geom_text(Lb[Lb.va == va], aes("x", "y", label="n"), size=6.5, va=va)
+    if len(order) > 1:
+        p = p + facet_grid("group ~ .", scales="free_y") + theme(strip_text_y=element_text(angle=0, ha="left"))
     return p
