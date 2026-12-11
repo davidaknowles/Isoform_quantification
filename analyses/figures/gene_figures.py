@@ -184,7 +184,7 @@ def class_fractions(fit, truth, gene_txs, classes):
         return x / x.sum() if x.sum() > 0 else x * np.nan
     rows = []
     for c in classes:
-        reps = [norm(tr[col]) for col in tr.columns if col.startswith(f"Cortex|{c}|")]
+        reps = [norm(tr[col]) for col in tr.columns if col.startswith(f"Cortex|{c}|") and not col.endswith("|all")]
         ref = pd.concat(reps, axis=1).mean(axis=1)
         for src, x in [("Reference", ref), ("JOLI", norm(tpm[f"joint|Cortex|{c}"])),
                        ("Bulk long reads alone", norm(tpm["LR_bulk|Cortex"]))]:
@@ -321,8 +321,8 @@ def samecell(gene, name, extract=False):
 # differential isoform use between two of them (TV > 0.3), JOLI at 5% within TV 0.25 of the 90% reference in all three
 # and mean TV gain over long reads alone > 0.1, Stxbp1 is a well-known neuronal gene whose isoforms differ by one exon.
 # Human gene choice: the isoform with the largest neuron - glia difference in the Hardwick reference (|delta psi| > 0.3)
-# where JOLI's delta psi is within 0.15 of it, gene at least 5 TPM in every class; PFN2 (alternative last exon,
-# brain-enriched PFN2a) is the best-known gene among these. NF1 (exon 23a) was tried first but the DLPFC long reads
+# where JOLI's delta psi is within 0.15 of it, gene at least 5 TPM in every class; PFN2 (isoforms that differ in the
+# acceptor of the last exon) is the most expressed gene among these with few isoforms. NF1 (exon 23a) was tried first but the DLPFC long reads
 # cover mostly its 3' end.
 VIGNETTES = {"sirv7": sirv7, "bin1": bin1, "pfn2": lambda extract=False: human("PFN2", "figS4_pfn2", extract),
              "stxbp1": lambda extract=False: samecell("Stxbp1", "figS2_stxbp1", extract)}
