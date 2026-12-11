@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from plotnine import (aes, element_blank, element_text, facet_grid, geom_col, geom_line, geom_path, geom_rect,
+from plotnine import (geom_blank, aes, element_blank, element_text, facet_grid, geom_col, geom_line, geom_path, geom_rect,
                       geom_ribbon, geom_segment, geom_text, ggplot, guides, labs, position_dodge, scale_color_manual,
                       scale_fill_manual, scale_x_continuous, scale_y_continuous, theme)
 
@@ -176,6 +176,18 @@ def coverage(txmap, frags, lo, hi):
     return c, j
 
 
+def alt_junctions(exons, transcripts):
+    """Annotated introns (exon end, next exon start) that some transcript spans without containing: the alternative
+    junctions among `transcripts`."""
+    intr, span = {}, {}
+    for tx, d in exons[exons.transcript.isin(transcripts)].groupby("transcript"):
+        e = d.sort_values("start")[["start", "end"]].to_numpy()
+        intr[tx] = {(int(a[1]), int(b[0])) for a, b in zip(e[:-1], e[1:])}
+        span[tx] = (e[0, 0], e[-1, 1])
+    alljs = set().union(*intr.values()) if intr else set()
+    return {j for j in alljs if any(span[t][0] < j[0] and j[1] < span[t][1] and j not in intr[t] for t in intr)}
+
+
 # ------------------------------------------------------------------ panels
 
 def colors_for(isoforms, palette):
@@ -188,13 +200,13 @@ def xscale(lo, hi):
 
 
 def few_pos(lim):
-    """Three nice ticks from 0 to the top of the coverage range (none below 0)."""
+    """Two or three nice ticks from 0 to the top of the coverage range (none below 0)."""
     top = lim[1]
     if top <= 0:
         return [0]
     step = 10 ** np.floor(np.log10(top / 2))
     for m in (1, 2, 2.5, 5, 10):
-        if top / (m * step) <= 3:
+        if top / (m * step) <= 2:
             step = m * step
             break
     return list(np.arange(0, top + 1e-9, step))
@@ -285,12 +297,14 @@ def lr_panel(reads, txmap, colors, cx, base, n_max=60, seed=0, ylab="Long reads"
     return p
 
 
-def sr_panel(tracks, cx, base, min_frac=0.02, color="#4d4d4d", ylab="Short-read\ncoverage", xlab=""):
+def sr_panel(tracks, cx, base, min_frac=0.02, min_count=1, color="#4d4d4d", ylab="Short-read\ncoverage", xlab="",
+             label=None):
     """
     Coverage areas with junction arcs (half ellipses, height ~ count, alternating above and below the track as in
     sashimi plots), junctions with at least min_frac of the group's largest count, labelled in compact numbers.
     tracks: {group: (coverage DataFrame pos, depth; junctions DataFrame donor, acceptor, count)}; one facet row per
-    group when there are several (free y scales).
+    group when there are several (free y scales). label: set of (donor, acceptor) junctions to label with counts
+    (default all drawn).
     """
     covs, arcs, labs_ = [], [], []
     for grp, (cov, junc) in tracks.items():
@@ -299,9 +313,9 @@ def sr_panel(tracks, cx, base, min_frac=0.02, color="#4d4d4d", ylab="Short-read\
         ymax = c.depth.max() if len(c) and c.depth.max() > 0 else 1
         if len(junc):
             top = junc["count"].max()
-            j = junc[junc["count"] >= min_frac * top].sort_values("donor")
-            for k, (a, b, n) in enumerate(j[["donor", "acceptor", "count"]].itertuples(index=False)):
-                a, b = float(cx(a)), float(cx(b))
+            j = junc[(junc["count"] >= min_frac * top) & (junc["count"] >= min_count)].sort_values("donor")
+            for k, (a0, b0, n) in enumerate(j[["donor", "acceptor", "count"]].itertuples(index=False)):
+                a, b = float(cx(a0)), float(cx(b0))
                 h = ymax * (0.12 + 0.35 * n / top)
                 t = np.linspace(0, np.pi, 40)
                 up = k % 2 == 0
@@ -309,8 +323,10 @@ def sr_panel(tracks, cx, base, min_frac=0.02, color="#4d4d4d", ylab="Short-read\
                 sgn = 1 if up else -1
                 arcs.append(pd.DataFrame({"x": (a + b) / 2 - (b - a) / 2 * np.cos(t),
                                           "y": base0 + sgn * h * np.sin(t), "j": f"{grp}_{k}", "group": grp}))
+                if label is not None and (a0, b0) not in label:
+                    continue
                 labs_.append({"x": (a + b) / 2, "y": base0 + sgn * h, "n": compact(n),
-                              "va": "bottom" if up else "top", "group": grp})
+                              "va": "bottom" if up else "top", "group": grp, "pad": base0 + sgn * (h + 0.22 * ymax)})
     order = list(tracks)
     C = pd.concat(covs)
     C["group"] = pd.Categorical(C.group, categories=order)
@@ -322,9 +338,9 @@ def sr_panel(tracks, cx, base, min_frac=0.02, color="#4d4d4d", ylab="Short-read\
     if arcs:
         A = pd.concat(arcs)
         A["group"] = pd.Categorical(A.group, categories=order)
-        Lb = pd.DataFrame(labs_)
+        Lb = pd.DataFrame(labs_, columns=["x", "y", "n", "va", "group", "pad"])
         Lb["group"] = pd.Categorical(Lb.group, categories=order)
-        p = p + geom_path(A, aes("x", "y", group="j"), color="black", size=0.35)
+        p = p + geom_path(A, aes("x", "y", group="j"), color="black", size=0.35) + geom_blank(Lb, aes("x", "pad"))
         for va in ("bottom", "top"):
             if (Lb.va == va).any():
                 p = p + geom_text(Lb[Lb.va == va], aes("x", "y", label="n"), size=6.5, va=va)

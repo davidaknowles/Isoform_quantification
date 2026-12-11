@@ -10,10 +10,10 @@ isoform fractions (analyses/figures/tracks.py).
 Writes figures/<name>.pdf / .png / .tsv.
 
   bin1        mouse brain atlas, Bin1 in cortex: ENCODE PacBio reads, Smart-seq short reads per class, isoform
-              fractions of the Joglekar reference, JOLI consensus and bulk long reads alone.
-  nf1         human brain atlas, NF1: ENCODE DLPFC PacBio reads, SMART-seq v4 short reads per class, fractions of
-              the Hardwick reference, JOLI consensus and bulk long reads alone.
-  septin8     same-cell IGVF B6J cortex nuclei, Septin8: ONT molecules and Parse short reads per cell type, fractions
+              fractions of the Joglekar reference, JOLI and bulk long reads alone.
+  pfn2        human brain atlas, PFN2: ENCODE DLPFC PacBio reads, SMART-seq v4 short reads per class, fractions of
+              the Hardwick reference, JOLI and bulk long reads alone.
+  stxbp1      same-cell IGVF B6J cortex nuclei, Stxbp1: ONT molecules and Parse short reads per cell type, fractions
               of long reads alone and JOLI at 5% long-read training and long reads at 90% (reference).
 The atlas and same-cell vignettes read their reads from a cache (<JOLI>/figure_cache/<figure>/) written by the extract
 step, which scans the large read files (run it as a batch job).
@@ -86,11 +86,11 @@ def sirv7():
     def build():
         pa = letter(T.structure_panel(exons, txs, colors, cx, PUB) + labs(subtitle=f"{gene} isoforms"), "a")
         pb = letter(T.lr_panel(reads, tm, colors, cx, PUB, n_max=70, ylab="ONT direct cDNA reads"), "b")
-        pc = letter(T.sr_panel({"": (cov, junc)}, cx, PUB, ylab="Illumina fragments",
+        pc = letter(T.sr_panel({"": (cov, junc)}, cx, PUB, ylab="Illumina fragments", label=T.alt_junctions(exons, txs),
                                xlab="Exons to scale, introns shortened (minus strand, 3' end on the left)"), "c")
         pd_ = letter(T.fraction_panel(fr, txs, colors, PUB) + scale_fill_manual(values=SRC_COL), "d")
         return pa / pb / pc / pd_
-    save(build, fr, "fig5_sirv7", WIDTH, 8.4)
+    save(build, fr, "figS1_sirv7", WIDTH, 8.4)
 
 
 # ------------------------------------------------------------------ atlas and same-cell vignettes (cached reads)
@@ -140,6 +140,10 @@ def extract_atlas(name, gene, gtf, lr_files, sr_groups, fasta):
         pd.concat(fr).to_csv(d / f"sr_{cls}.tsv.gz", sep="\t", index=False)
 
 
+CLASS_LABEL = {"neuron": "Neurons", "oligodendrocyte": "Oligodendrocytes", "astrocyte": "Astrocytes",
+               "microglia": "Microglia", "glutamatergic": "Glutamatergic", "GABAergic": "GABAergic"}
+
+
 def atlas_figure(name, gene, gtf, fractions, classes, lr_label, sr_label, title, h=10.5):
     d = CACHE / name
     exons = pd.read_csv(d / "exons.tsv", sep="\t")
@@ -154,31 +158,37 @@ def atlas_figure(name, gene, gtf, fractions, classes, lr_label, sr_label, title,
     tracks = {}
     for cls in classes:
         fr = pd.read_csv(d / f"sr_{cls}.tsv.gz", sep="\t")
-        tracks[cls] = T.coverage(tm, fr, int(ex.start.min()), int(ex.end.max()))
+        tracks[CLASS_LABEL[cls]] = T.coverage(tm, fr, int(ex.start.min()), int(ex.end.max()))
     f = fractions[fractions.transcript.isin(show)].copy()
-    f["group"] = pd.Categorical(f.group, categories=classes)
+    f["group"] = pd.Categorical(f.group.map(CLASS_LABEL), categories=[CLASS_LABEL[c] for c in classes])
     strand = exons.strand.iloc[0]
     xl = "Exons to scale, introns shortened" + (" (minus strand, 3' end on the left)" if strand == "-" else "")
 
     def build():
         pa = letter(T.structure_panel(ex, show, colors, cx, PUB, labels=lab) + labs(subtitle=title), "a")
         pb = letter(T.lr_panel(reads, tm, colors, cx, PUB, n_max=60, ylab=lr_label), "b")
-        pc = letter(T.sr_panel(tracks, cx, PUB, ylab=sr_label, xlab=xl), "c")
+        pc = letter(T.sr_panel(tracks, cx, PUB, ylab=sr_label, xlab=xl, label=T.alt_junctions(ex, show)), "c")
         pd_ = letter(T.fraction_panel(f, show, colors, PUB, labels=lab) + scale_fill_manual(values=SRC3)
                      + theme(axis_text_x=element_text(size=6.5, angle=30, ha="right")), "d")
         return pa / pb / pc / pd_
     save(build, f, name, WIDTH, h)
 
 
-def mouse_fractions(gene_txs, classes):
-    M = J / "mouse_brain_allen/fit_srw0.3/tpm.tsv.gz"
-    truth = pd.read_csv(J / "mouse_brain/truth_joglekar_p56.tsv.gz", sep="\t", index_col=0).reindex(gene_txs).fillna(0)
-    tpm = pd.read_csv(M, sep="\t", index_col=0).reindex(gene_txs).fillna(0)
+def class_fractions(fit, truth, gene_txs, classes):
+    """Within-gene fractions per class: reference (mean over the truth table's per-sample columns Cortex|<class>|<id>),
+    JOLI (joint|Cortex|<class>) and bulk long reads alone (LR_bulk|Cortex)."""
+    tpm = pd.read_csv(fit, sep="\t", index_col=0).reindex(gene_txs).fillna(0)
+    tr = pd.read_csv(truth, sep="\t", index_col=0).reindex(gene_txs).fillna(0)
+
+    def norm(x):
+        return x / x.sum() if x.sum() > 0 else x * np.nan
     rows = []
     for c in classes:
-        for src, x in [("Reference", truth[f"Cortex|{c}|all"]), ("JOLI", tpm[f"joint|Cortex|{c}|consensus"]),
-                       ("Bulk long reads alone", tpm["LR_bulk|Cortex"])]:
-            for tx, v in (x / x.sum()).items():
+        reps = [norm(tr[col]) for col in tr.columns if col.startswith(f"Cortex|{c}|")]
+        ref = pd.concat(reps, axis=1).mean(axis=1)
+        for src, x in [("Reference", ref), ("JOLI", norm(tpm[f"joint|Cortex|{c}"])),
+                       ("Bulk long reads alone", norm(tpm["LR_bulk|Cortex"]))]:
+            for tx, v in x.items():
                 rows.append({"group": c, "source": src, "transcript": tx, "fraction": v})
     out = pd.DataFrame(rows)
     out["source"] = pd.Categorical(out.source, categories=list(SRC3))
@@ -197,29 +207,16 @@ def bin1(extract=False):
               "oligodendrocyte": [S / "Cortex_oligodendrocyte_3m", S / "Cortex_oligodendrocyte_18m"],
               "astrocyte": [S / "Cortex_astrocyte_3m", S / "Cortex_astrocyte_18m"],
               "microglia": [S / "Cortex_microglia_3m", S / "Cortex_microglia_18m"]}
-        extract_atlas("fig6_bin1", "Bin1", gtf, paf, sr, None)
+        extract_atlas("figS3_bin1", "Bin1", gtf, paf, sr, None)
         return
-    exons = pd.read_csv(CACHE / "fig6_bin1/exons.tsv", sep="\t")
-    fr = mouse_fractions(sorted(exons.transcript.unique()), classes)
-    atlas_figure("fig6_bin1", "Bin1", gtf, fr, classes, "ENCODE cortex\nPacBio reads", "Smart-seq short reads",
+    exons = pd.read_csv(CACHE / "figS3_bin1/exons.tsv", sep="\t")
+    fr = class_fractions(J / "mouse_brain_allen/fit_srw0.3/tpm.tsv.gz", J / "mouse_brain/truth_joglekar_p56.tsv.gz",
+                         sorted(exons.transcript.unique()), classes)
+    atlas_figure("figS3_bin1", "Bin1", gtf, fr, classes, "ENCODE cortex\nPacBio reads", "Smart-seq short reads",
                  "Bin1, mouse cortex: isoforms with at least 5% of the gene in some class")
 
 
-def human_fractions(gene_txs, classes):
-    tpm = pd.read_csv(J / "human_brain_frontal/fit_srw0.3/tpm.tsv.gz", sep="\t", index_col=0).reindex(gene_txs).fillna(0)
-    truth = pd.read_csv(J / "hardwick/truth_hardwick_pb_ont.tsv.gz", sep="\t", index_col=0).reindex(gene_txs).fillna(0)
-    rows = []
-    for c in classes:
-        for src, x in [("Reference", truth[f"Cortex|{c}|all"]), ("JOLI", tpm[f"joint|Cortex|{c}|consensus"]),
-                       ("Bulk long reads alone", tpm["LR_bulk|Cortex"])]:
-            for tx, v in (x / max(x.sum(), 1e-12)).items():
-                rows.append({"group": c, "source": src, "transcript": tx, "fraction": v})
-    out = pd.DataFrame(rows)
-    out["source"] = pd.Categorical(out.source, categories=list(SRC3))
-    return out
-
-
-def nf1(extract=False):
+def human(gene, name, extract=False):
     gtf = J / "ref/gencode49/basic.gtf"
     classes = ["glutamatergic", "GABAergic", "oligodendrocyte", "astrocyte"]
     if extract:
@@ -228,23 +225,25 @@ def nf1(extract=False):
         sr = {"glutamatergic": [S / "Cortex_glutamatergic_IT", S / "Cortex_glutamatergic_L6_CT"],
               "GABAergic": [S / "Cortex_GABAergic_PVALB", S / "Cortex_GABAergic_SST"],
               "oligodendrocyte": [S / "Cortex_oligodendrocyte_all"], "astrocyte": [S / "Cortex_astrocyte_all"]}
-        extract_atlas("fig7_nf1", "NF1", gtf, paf, sr, None)
+        extract_atlas(name, gene, gtf, paf, sr, None)
         return
-    exons = pd.read_csv(CACHE / "fig7_nf1/exons.tsv", sep="\t")
-    fr = human_fractions(sorted(exons.transcript.unique()), classes)
-    atlas_figure("fig7_nf1", "NF1", gtf, fr, classes, "ENCODE DLPFC\nPacBio reads", "SMART-seq v4 short reads",
-                 "NF1, human cortex: isoforms with at least 5% of the gene in some class")
+    exons = pd.read_csv(CACHE / name / "exons.tsv", sep="\t")
+    fr = class_fractions(J / "human_brain_frontal/fit_srw0.3/tpm.tsv.gz", J / "hardwick/truth_hardwick_pb_ont.tsv.gz",
+                         sorted(exons.transcript.unique()), classes)
+    atlas_figure(name, gene, gtf, fr, classes, "ENCODE DLPFC\nPacBio reads", "SMART-seq v4 short reads",
+                 f"{gene}, human cortex: isoforms with at least 5% of the gene in some class")
 
 
-def septin8(extract=False):
+def samecell(gene, name, extract=False):
     """Same-cell IGVF B6J cortex nuclei: ONT molecules and Parse short reads per cell type; fractions from long reads
     alone at 5% training, JOLI with short reads at 5%, and long reads alone at 90% (reference)."""
     import json
     from joli.paf import read_fasta_lengths
     from joli.rad import decode_2bit, load_rad_dump
-    gene, gtf, name = "Septin8", J / "ref/gencodeM37/basic.gtf", "fig8_septin8"
+    gtf = J / "ref/gencodeM37/basic.gtf"
     D = J / "igvf_13H"
     types = ["L2/3_IT_CTX", "Astro", "Oligo"]
+    pretty = {"L2/3_IT_CTX": "L2/3 IT neurons", "Astro": "Astrocytes", "Oligo": "Oligodendrocytes"}
     d = CACHE / name
     if extract:
         d.mkdir(parents=True, exist_ok=True)
@@ -253,8 +252,7 @@ def septin8(extract=False):
         exons.to_csv(d / "exons.tsv", sep="\t", index=False)
         names, _ = read_fasta_lengths(J / "ref/gencodeM37/spliceu.fa")
         idx = {i: t for i, t in enumerate(names) if t in set(txs)}
-        cells = pd.read_csv(D / "cells.tsv", sep="\t")
-        cell_names = pd.unique(cells["cell"])
+        cell_names = np.array((D / "molecules/cells.txt").read_text().split())
         ct = pd.read_csv(D / "celltypist.tsv", sep="\t").set_index("cell")["cell_type"]
         z = np.load(D / "molecules/alignments.npz")
         sel = np.isin(z["tx_idx"], list(idx))
@@ -298,27 +296,36 @@ def septin8(extract=False):
     lr = pd.read_csv(d / "lr.tsv.gz", sep="\t")
     lr = lr[lr.group.isin(types)]
     reads = T.assign_reads(lr)
-    reads["group"] = pd.Categorical(reads.group, categories=types)
+    reads["group"] = pd.Categorical(reads.group.map(pretty), categories=[pretty[t] for t in types])
     reads = reads.sort_values("group")
     sr = pd.read_csv(d / "sr.tsv.gz", sep="\t")
-    tracks = {c: T.coverage(tm, sr[sr.group == c], int(ex.start.min()), int(ex.end.max())) for c in types}
+    tracks = {pretty[c]: T.coverage(tm, sr[sr.group == c], int(ex.start.min()), int(ex.end.max())) for c in types}
     f = fr[fr.transcript.isin(show)].copy()
-    f["group"] = pd.Categorical(f.group, categories=types)
+    f["group"] = pd.Categorical(f.group.map(pretty), categories=[pretty[t] for t in types])
     strand = exons.strand.iloc[0]
     xl = "Exons to scale, introns shortened" + (" (minus strand, 3' end on the left)" if strand == "-" else "")
 
     def build():
         pa = letter(T.structure_panel(ex, show, colors, cx, PUB, labels=lab)
-                    + labs(subtitle="Septin8, mouse cortex nuclei (B6J): isoforms with at least 5% of the gene"), "a")
+                    + labs(subtitle=f"{gene}, mouse cortex nuclei (B6J): isoforms with at least 5% of the gene"), "a")
         pb = letter(T.lr_panel(reads, tm, colors, cx, PUB, n_max=35, ylab="ONT molecules"), "b")
-        pc = letter(T.sr_panel(tracks, cx, PUB, ylab="Parse short reads", xlab=xl), "c")
+        pc = letter(T.sr_panel(tracks, cx, PUB, min_frac=0.1, min_count=3, ylab="Parse short reads", xlab=xl,
+                               label=T.alt_junctions(ex, show)), "c")
         pd_ = letter(T.fraction_panel(f, show, colors, PUB, labels=lab) + scale_fill_manual(values=src)
                      + theme(axis_text_x=element_text(size=6.5, angle=30, ha="right")), "d")
         return pa / pb / pc / pd_
     save(build, f, name, WIDTH, 10.5)
 
 
-VIGNETTES = {"sirv7": sirv7, "bin1": bin1, "nf1": nf1, "septin8": septin8}
+# Same-cell gene choice: among genes with at least 30 TPM in L2/3 IT neurons, astrocytes and oligodendrocytes,
+# differential isoform use between two of them (TV > 0.3), JOLI at 5% within TV 0.25 of the 90% reference in all three
+# and mean TV gain over long reads alone > 0.1, Stxbp1 is a well-known neuronal gene whose isoforms differ by one exon.
+# Human gene choice: the isoform with the largest neuron - glia difference in the Hardwick reference (|delta psi| > 0.3)
+# where JOLI's delta psi is within 0.15 of it, gene at least 5 TPM in every class; PFN2 (alternative last exon,
+# brain-enriched PFN2a) is the best-known gene among these. NF1 (exon 23a) was tried first but the DLPFC long reads
+# cover mostly its 3' end.
+VIGNETTES = {"sirv7": sirv7, "bin1": bin1, "pfn2": lambda extract=False: human("PFN2", "figS4_pfn2", extract),
+             "stxbp1": lambda extract=False: samecell("Stxbp1", "figS2_stxbp1", extract)}
 
 if __name__ == "__main__":
     args = sys.argv[1:]
