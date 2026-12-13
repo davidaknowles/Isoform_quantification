@@ -39,6 +39,13 @@ JOLI is used in two configurations. When short and long reads measure the same R
 \subsection{Spike-in benchmarks}
 We compared JOLI with oarfish (coverage and truncation models) \citep{zare2025oarfish}, lr-kallisto \citep{loving2024lrkallisto}, NanoCount \citep{gleeson2022nanocount}, IsoQuant \citep{prjibelski2023isoquant} and miniQuant \citep{miniquant} on two sets of spike-ins with known molar ratios (Fig.~\ref{fig:spikeins}). The SG-NEx data \citep{chen2025sgnex} have Oxford Nanopore direct cDNA, PCR cDNA and Illumina reads of three replicates each of H9 cells, with SIRV Set 4, and HEYA8 cells, with sequins Mix A \citep{hardwick2016sequins} and SIRV Set 1 mix E2. The LRGASP data \citep{pardopalacios2024lrgasp} have PacBio poly(A) and CapTrap libraries of WTC11 and H1 cells, with SIRV Set 4.
 
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{fig1_spikeins.pdf}
+\caption{Spike-in benchmarks. (a) Median gene total variation of within-gene isoform fractions against the known mixes; (b) standard deviation of log ratios of estimated to true abundance across each mix. SG-NEx: Oxford Nanopore direct cDNA (methods with short + long reads also use the Illumina reads and, for JOLI, the PCR cDNA library). LRGASP: PacBio poly(A) and CapTrap libraries of WTC11 and H1, scored on the 67 SIRV Set 4 isoforms with reads. Large points, means over replicates; small points, replicates.}
+\label{fig:spikeins}
+\end{figure}
+
 We measure isoform fractions by the median over genes of the total variation (TV) between estimated and true within-gene fractions. With long reads alone, JOLI and oarfish's truncation model give nearly identical fractions and are the most accurate methods on the SIRV mixes (TV 0.121 on SIRV E2 and 0.135 on SIRV-4 for JOLI); on sequins, oarfish's coverage model is slightly better (0.067 against 0.071). On LRGASP, JOLI, oarfish's truncation model and IsoQuant tie (TV 0.299--0.302 for poly(A) and 0.224--0.227 for CapTrap libraries). Adding the Illumina reads and the PCR cDNA library gives the most accurate fractions on sequins (0.063) and SIRV E2 (0.115), but not on SIRV-4 (0.144).
 
 Short reads improve isoform fractions through gene totals shared with the long reads. In a fit that pools all replicates, sharing within-gene fractions but giving each library its own gene totals is no better than long reads alone (TV 0.225 against 0.226 on SIRV E2), while sharing gene totals as well gives 0.131. Fragments that are compatible with all isoforms of a gene measure its length-weighted total, which constrains the isoform mix once the totals are shared. In SIRV7, where short reads help most after SIRV6, long reads alone give too much of the gene to SIRV706 and too little to SIRV705 and SIRV701; short reads move all three towards the truth (TV 0.145 to 0.088, Supplementary Fig.~\ref{fig:sirv7}).
@@ -48,6 +55,13 @@ For abundance across a mix, measured by the standard deviation of log ratios of 
 \subsection{Short reads improve long-read prediction in same-cell data}
 Spike-ins measure accuracy on a few synthetic genes. To test what short reads add for endogenous transcripts, we used data sets with Parse Evercode short reads and Oxford Nanopore long reads of the same cells: mouse cortex nuclei of C57BL/6J and CAST/EiJ mice from IGVF \citep{igvf2024}, each quantified against a reference for its strain, and human peripheral blood mononuclear cells (PBMCs) from SCOTCH \citep{scotch}. We held out 10\% of the long-read molecules of each cell type and trained on 5\%, 25\% or 90\% of the rest (Fig.~\ref{fig:samecell}). As a control, we fitted long reads alone with the same design prior across cell types, which separates what short reads add from what sharing across cell types adds.
 
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{fig2_samecell.pdf}
+\caption{Short and long reads from the same cells. Gain in held-out long-read log-likelihood per molecule over long reads alone with the same design prior, by the fraction of long-read molecules used for training. (a) All held-out molecules; (b) within gene, for reads in ECs of one gene, conditional on the gene.}
+\label{fig:samecell}
+\end{figure}
+
 With short reads, JOLI gains 0.043, 0.016 and 0.011 nats per held-out molecule over this control at 5\%, 25\% and 90\% training in B6J nuclei, 0.040, 0.011 and 0.007 in CAST/EiJ nuclei, and 0.090, 0.026 and 0.014 in PBMCs. Within genes, where only isoform choice is scored, the gains are 0.031, 0.010 and 0.006 in B6J nuclei and remain positive at every depth in all three data sets. Sharing one profile between short- and long-read units of a cell type gains more at low depth but loses within genes at full depth. In contrast, when short and long reads came from different donors (Parse short reads and PacBio Kinnex long reads of PBMCs), no model with short reads predicted held-out long reads better than the long-read control, which itself gained 0.011 nats per molecule over long reads without the prior at 1\% training. Supplementary Fig.~\ref{fig:stxbp1} shows Stxbp1, whose two isoforms differ by a 126-nucleotide exon near the 3' end, so that many molecules are compatible with both. Trained on 5\% of the long-read molecules, JOLI's fractions are closer to those from 90\% than long reads alone in L2/3 IT neurons (TV 0.07 against 0.21) and astrocytes (0.18 against 0.41), but not in oligodendrocytes (0.18 against 0.19).
 
 \subsection{Cell-type isoform profiles from Smart-seq short reads and bulk long reads}
@@ -55,12 +69,26 @@ We built a mouse brain atlas from SMART-seq v4 neurons of visual cortex and hipp
 
 Absolute isoform fractions differ between platforms (median TV 0.145 against the single-cell data, 0.04 between the two mice), but differences between cell types are recovered: the median Pearson correlation of $\Delta\psi$ with the single-cell data is 0.674, and the direction of the largest change in each gene agrees in 84\% of genes (Fig.~\ref{fig:atlas}a). Bulk long reads alone give the same profile for every class and so no differences. More short-read cells improve the profiles: replacing 50 cortex and 16 hippocampus Tabula Muris Senis neurons with 300 SMART-seq v4 neurons per class raised the cortex neuron correlation from 0.53 to 0.71 for the cell-type units and from 0.66 to 0.73 for the consensus profiles.
 
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{fig3_atlas.pdf}
+\caption{Cell-type isoform profiles from Smart-seq short reads and bulk long reads. (a) Mouse brain, Pearson correlation of $\Delta\psi$ (each class against the mean of the other classes of its region) between the consensus profiles and single-cell long reads, per region and class; striatum and cerebellum have no bulk long reads. (b, c) Mouse brain, median $\Delta\psi$ correlation against each reference mouse (b) and median gene TV against the pooled reference (c), by short-read weight. (d) Human brain, median $\Delta\psi$ correlation against each reference donor by short-read weight. (e) Human brain, $\Delta\psi$ correlation per class against each reference donor, with short reads from frontal areas or all areas, and the other donor's reference as a ceiling.}
+\label{fig:atlas}
+\end{figure}
+
 Differences between cell types come mainly from the short reads and the shared prior. Regions without bulk long reads are predicted nearly as well as those with them (median correlation 0.66 in striatum and 0.55 in cerebellum, against 0.72 in cortex and hippocampus). Holding out a region's bulk libraries leaves its correlation unchanged (cortex 0.715 to 0.710) but makes its absolute fractions worse (TV 0.159 to 0.181). Down-weighting the short-read likelihood trades the two off (Fig.~\ref{fig:atlas}b, c): differences between cell types improve with more weight on short reads and absolute fractions with less. Choosing the weight on one mouse transfers to the other. In Bin1 (Supplementary Fig.~\ref{fig:bin1}), neurons use an isoform, Bin1-201, that includes exons skipped by the isoforms used in glia. Bulk cortex long reads alone give Bin1-201 a fraction of 0.58 in every class; JOLI gives 0.81 in neurons and at most 0.06 in glia, against 0.74 and at most 0.06 in the single-cell data.
 
 In human brain we used SMART-seq v4 nuclei of cingulate and motor cortex \citep{hodge2019}, ENCODE PacBio libraries of dorsolateral prefrontal cortex \citep{reese2023encode4}, and single-nucleus PacBio and Oxford Nanopore reads of frontal cortex from two donors as the reference \citep{hardwick2022snisorseq}. The two donors disagree on absolute isoform fractions more than cell classes differ, so we scored $\Delta\psi$ against each donor and used the other donor as a ceiling (Fig.~\ref{fig:atlas}d, e). JOLI reaches a median correlation of 0.15 against either donor, against ceilings of 0.18 and 0.45. Short reads from the cortical areas nearest the bulk tissue gave higher correlations than short reads from all six sampled areas (0.13), and the short-read weight made no difference between 0.03 and 3. In PFN2 (Supplementary Fig.~\ref{fig:pfn2}), whose two main isoforms use different acceptors for the last exon, glia use more of PFN2-203 than neurons in the reference (0.51 and 0.58 in oligodendrocytes and astrocytes, 0.25 in neurons). JOLI recovers the direction of this change but not its size (0.32 and 0.87 against 0.08--0.10), and the short-read junction counts show the same shift. The human atlas therefore replicates the mouse result qualitatively, with a weaker and noisier reference.
 
 \subsection{Uncertainty}
 We compared approximations to the posterior of within-gene isoform fractions with Metropolis sampling, one gene at a time and conditional on the fitted abundances of all other transcripts (Fig.~\ref{fig:uncertainty}a). A logistic-normal Laplace approximation matches the sampled posterior (median ratio of posterior standard deviations 1.00). A mean-field Dirichlet approximation, as in salmon's variational Bayes \citep{patro2017salmon}, is too narrow for a tenth of transcripts (ratio 0.78), and by 30--40\% in simulated genes whose isoforms share many reads. The prior, Dirichlet or logistic normal, made no difference at these depths.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{fig4_uncertainty.pdf}
+\caption{Uncertainty. (a) SG-NEx spike-ins, posterior standard deviation of within-gene fractions from each approximation relative to Metropolis sampling under the same prior (points, median over transcripts; bars, 10\% to 90\%), for long reads alone and the joint fit. (b) Mouse brain atlas, sign agreement with the single-cell reference of $\Delta\psi$ calls (each gene's most-changed transcript) whose bootstrap 90\% interval excludes or includes zero, for bootstrap refits that reweight reads, or reads and libraries; dashed line, chance. (c) SG-NEx spike-ins, coverage of the true within-gene fraction by 90\% intervals against their median width, for the joint fit with tempered short reads (weights 1 to 0.01) and for the hierarchical model with Gaussian or Student-t library deviations ($\tau$ from 0.05 to 3); dashed line, nominal coverage.}
+\label{fig:uncertainty}
+\end{figure}
 
 These posteriors reflect read sampling only, and they are far narrower than the errors against spike-in truth: 90\% intervals of the joint fit contain the true SIRV fractions for 1--4\% of transcripts. The errors are biases shared by replicates, so replicate agreement cannot detect them, but the library types of one sample (short reads, direct cDNA and PCR cDNA) disagree. In a hierarchical logistic-normal model, each library type has its own within-gene profile around the shared one, with Student-t deviations whose scale $\tau$ is chosen by the marginal likelihood. Its 90\% intervals contain 84--98\% of the true fractions (Fig.~\ref{fig:uncertainty}c). Gaussian deviations do not give a usable $\tau$: a few nearly absent isoforms, on which libraries differ by many log units, push the estimate to the edge of the grid.
 
@@ -125,36 +153,6 @@ JOLI is implemented in Python with compiled E-step kernels; code and analysis sc
 \bibliographystyle{unsrtnat}
 \bibliography{refs}
 
-\section*{Figures}
-
-\begin{figure}[p]
-\centering
-\includegraphics[width=\textwidth]{fig1_spikeins.pdf}
-\caption{Spike-in benchmarks. (a) Median gene total variation of within-gene isoform fractions against the known mixes; (b) standard deviation of log ratios of estimated to true abundance across each mix. SG-NEx: Oxford Nanopore direct cDNA (methods with short + long reads also use the Illumina reads and, for JOLI, the PCR cDNA library). LRGASP: PacBio poly(A) and CapTrap libraries of WTC11 and H1, scored on the 67 SIRV Set 4 isoforms with reads. Large points, means over replicates; small points, replicates.}
-\label{fig:spikeins}
-\end{figure}
-
-\begin{figure}[p]
-\centering
-\includegraphics[width=\textwidth]{fig2_samecell.pdf}
-\caption{Short and long reads from the same cells. Gain in held-out long-read log-likelihood per molecule over long reads alone with the same design prior, by the fraction of long-read molecules used for training. (a) All held-out molecules; (b) within gene, for reads in ECs of one gene, conditional on the gene.}
-\label{fig:samecell}
-\end{figure}
-
-\begin{figure}[p]
-\centering
-\includegraphics[width=\textwidth]{fig3_atlas.pdf}
-\caption{Cell-type isoform profiles from Smart-seq short reads and bulk long reads. (a) Mouse brain, Pearson correlation of $\Delta\psi$ (each class against the mean of the other classes of its region) between the consensus profiles and single-cell long reads, per region and class; striatum and cerebellum have no bulk long reads. (b, c) Mouse brain, median $\Delta\psi$ correlation against each reference mouse (b) and median gene TV against the pooled reference (c), by short-read weight. (d) Human brain, median $\Delta\psi$ correlation against each reference donor by short-read weight. (e) Human brain, $\Delta\psi$ correlation per class against each reference donor, with short reads from frontal areas or all areas, and the other donor's reference as a ceiling.}
-\label{fig:atlas}
-\end{figure}
-
-\begin{figure}[p]
-\centering
-\includegraphics[width=\textwidth]{fig4_uncertainty.pdf}
-\caption{Uncertainty. (a) SG-NEx spike-ins, posterior standard deviation of within-gene fractions from each approximation relative to Metropolis sampling under the same prior (points, median over transcripts; bars, 10\% to 90\%), for long reads alone and the joint fit. (b) Mouse brain atlas, sign agreement with the single-cell reference of $\Delta\psi$ calls (each gene's most-changed transcript) whose bootstrap 90\% interval excludes or includes zero, for bootstrap refits that reweight reads, or reads and libraries; dashed line, chance. (c) SG-NEx spike-ins, coverage of the true within-gene fraction by 90\% intervals against their median width, for the joint fit with tempered short reads (weights 1 to 0.01) and for the hierarchical model with Gaussian or Student-t library deviations ($\tau$ from 0.05 to 3); dashed line, nominal coverage.}
-\label{fig:uncertainty}
-\end{figure}
-
 \clearpage
 \section*{Supplementary figures}
 \setcounter{figure}{0}
@@ -164,28 +162,28 @@ Each figure shows (a) the isoforms of one gene with exons to scale and introns s
 
 \begin{figure}[p]
 \centering
-\includegraphics[width=\textwidth]{figS1_sirv7.pdf}
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figS1_sirv7.pdf}
 \caption{SIRV7 in SG-NEx HEYA8, SIRV Set 1 mix E2. (b) Oxford Nanopore direct cDNA reads and (c) Illumina fragments of replicate 1. (d) Known fractions and JOLI fractions from long reads alone (direct cDNA) and from short and long reads (Illumina, direct cDNA and PCR cDNA), means over three replicates.}
 \label{fig:sirv7}
 \end{figure}
 
 \begin{figure}[p]
 \centering
-\includegraphics[width=\textwidth]{figS2_stxbp1.pdf}
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figS2_stxbp1.pdf}
 \caption{Stxbp1 in C57BL/6J mouse cortex nuclei, by cell type. (b) Oxford Nanopore molecules and (c) Parse short reads (junctions with at least 3 reads and 10\% of the largest count). (d) Fractions from 90\% of long-read molecules (reference), and from 5\% with long reads alone (with the design prior) or with short reads (JOLI). The gene was chosen among those with at least 30 TPM in all three cell types, differential isoform use between two of them (TV above 0.3), and JOLI within TV 0.25 of the reference in all three.}
 \label{fig:stxbp1}
 \end{figure}
 
 \begin{figure}[p]
 \centering
-\includegraphics[width=\textwidth]{figS3_bin1.pdf}
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figS3_bin1.pdf}
 \caption{Bin1 in mouse cortex, by cell class. (b) ENCODE PacBio reads of three cortex libraries and (c) Smart-seq short reads summed over the groups of each class. (d) Fractions from single-cell long reads (reference, mean of two mice), JOLI, and bulk long reads alone.}
 \label{fig:bin1}
 \end{figure}
 
 \begin{figure}[p]
 \centering
-\includegraphics[width=\textwidth]{figS4_pfn2.pdf}
+\includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figS4_pfn2.pdf}
 \caption{PFN2 in human cortex, by cell class. (b) ENCODE PacBio reads of three dorsolateral prefrontal cortex libraries and (c) SMART-seq v4 short reads summed over two subclasses for neurons. (d) Fractions from single-nucleus long reads (reference, mean of two donors), JOLI, and bulk long reads alone. The gene was chosen among those whose isoform with the largest neuron--glia difference in the reference ($|\Delta\psi| > 0.3$) has a JOLI $\Delta\psi$ within 0.15 of it.}
 \label{fig:pfn2}
 \end{figure}

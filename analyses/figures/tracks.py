@@ -309,6 +309,11 @@ def sr_panel(tracks, cx, base, min_frac=0.02, min_count=1, color="#4d4d4d", ylab
     covs, arcs, labs_ = [], [], []
     for grp, (cov, junc) in tracks.items():
         c = cov.assign(x=cx(cov.pos), group=grp)
+        # at most ~800 points per track (maximum depth per bin) to keep vector output small
+        step = (cx.hi - cx.lo) / 800
+        if step > 1:
+            c = (c.assign(b=np.floor((c.x - cx.lo) / step)).groupby("b", as_index=False)
+                 .agg(x=("x", "mean"), depth=("depth", "max"), pos=("pos", "first"))).assign(group=grp)
         covs.append(c)
         ymax = c.depth.max() if len(c) and c.depth.max() > 0 else 1
         if len(junc):
