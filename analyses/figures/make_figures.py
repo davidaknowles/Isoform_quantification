@@ -15,14 +15,14 @@ letters. Writes figures/<name>.pdf and .png (300 dpi) and the plotted values as 
                  donor by short-read weight; (e) human Δψ correlation per class, frontal and all-area short reads,
                  with the other donor's truth as ceiling.
   fig4_uncertainty  SG-NEx spike-ins: (a) posterior SD of within-gene fractions relative to MCMC (10/50/90%
-                 quantiles over transcripts) per approximation; (c) 90% interval coverage of the true fraction against
+                 quantiles over isoforms) per approximation; (c) 90% interval coverage of the true fraction against
                  median interval width for tempered short reads and the hierarchical model (Gaussian and Student-t
                  deviations) over their weight / tau grids; (b) mouse brain atlas, sign agreement with the
                  single-cell truth of Δψ calls whose bootstrap 90% interval excludes or includes 0 (fit.py boot refits:
                  read weights, and read + library weights; boot_diu.py).
 
-Colours: the validated categorical palette (dataviz skill reference palette, light mode), fixed order; published
-methods and reference marks in dark grey.
+Colors: the validated categorical palette (dataviz skill reference palette, light mode), fixed order; published
+methods and reference marks in dark gray.
 
 Run: ~/venv/joli/bin/python analyses/figures/make_figures.py [out_dir]
 """
