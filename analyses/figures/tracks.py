@@ -298,13 +298,13 @@ def lr_panel(reads, txmap, colors, cx, base, n_max=60, seed=0, ylab="Long reads"
 
 
 def sr_panel(tracks, cx, base, min_frac=0.02, min_count=1, color="#4d4d4d", ylab="Short-read\ncoverage", xlab="",
-             label=None):
+             label=None, panel_h=2.0):
     """
     Coverage areas with junction arcs (half ellipses, height ~ count, alternating above and below the track as in
     sashimi plots), junctions with at least min_frac of the group's largest count, labelled in compact numbers.
     tracks: {group: (coverage DataFrame pos, depth; junctions DataFrame donor, acceptor, count)}; one facet row per
     group when there are several (free y scales). label: set of (donor, acceptor) junctions to label with counts
-    (default all drawn).
+    (default all drawn). panel_h: approximate height of the whole panel in inches, used to keep count labels apart.
     """
     covs, arcs, labs_ = [], [], []
     for grp, (cov, junc) in tracks.items():
@@ -316,6 +316,7 @@ def sr_panel(tracks, cx, base, min_frac=0.02, min_count=1, color="#4d4d4d", ylab
                  .agg(x=("x", "mean"), depth=("depth", "max"), pos=("pos", "first"))).assign(group=grp)
         covs.append(c)
         ymax = c.depth.max() if len(c) and c.depth.max() > 0 else 1
+        depth_at = cov.set_index("pos").depth
         if len(junc):
             top = junc["count"].max()
             j = junc[(junc["count"] >= min_frac * top) & (junc["count"] >= min_count)].sort_values("donor")
@@ -324,14 +325,47 @@ def sr_panel(tracks, cx, base, min_frac=0.02, min_count=1, color="#4d4d4d", ylab
                 h = ymax * (0.12 + 0.35 * n / top)
                 t = np.linspace(0, np.pi, 40)
                 up = k % 2 == 0
-                base0 = ymax * 1.02 if up else -ymax * 0.02
+                # upper arcs leave the coverage at the donor's last and the acceptor's first exonic base; lower arcs
+                # hang from zero
+                ya, yb = (float(depth_at.get(a0, 0.0)), float(depth_at.get(b0, 0.0))) if up else (0.0, 0.0)
                 sgn = 1 if up else -1
+                chord = ya + (yb - ya) * (1 - np.cos(t)) / 2
                 arcs.append(pd.DataFrame({"x": (a + b) / 2 - (b - a) / 2 * np.cos(t),
-                                          "y": base0 + sgn * h * np.sin(t), "j": f"{grp}_{k}", "group": grp}))
+                                          "y": chord + sgn * h * np.sin(t), "j": f"{grp}_{k}", "group": grp}))
                 if label is not None and (a0, b0) not in label:
                     continue
-                labs_.append({"x": (a + b) / 2, "y": base0 + sgn * h, "n": compact(n),
-                              "va": "bottom" if up else "top", "group": grp, "pad": base0 + sgn * (h + 0.22 * ymax)})
+                mid = (ya + yb) / 2
+                labs_.append({"x": (a + b) / 2, "y": mid + sgn * h, "n": compact(n),
+                              "va": "bottom" if up else "top", "group": grp, "pad": mid + sgn * (h + 0.22 * ymax)})
+    # move count labels that would overlap a neighbour on the same side of the track by one text height
+    # a text line is ~0.11 in; each group's facet is panel_h / n_groups tall and spans its arcs plus 15% padding
+    frac = 0.11 / (panel_h / max(len(tracks), 1))
+    span = {}
+    for A0 in arcs:
+        g0 = A0.group.iloc[0]
+        lo_, hi_ = span.get(g0, (0.0, 0.0))
+        span[g0] = (min(lo_, A0.y.min()), max(hi_, A0.y.max()))
+    for c in covs:
+        g0 = c.group.iloc[0]
+        lo_, hi_ = span.get(g0, (0.0, 0.0))
+        span[g0] = (lo_, max(hi_, c.depth.max()))
+    placed = []
+    for lab in sorted(labs_, key=lambda d: d["x"]):
+        lo_, hi_ = span[lab["group"]]
+        th, sgn = frac * 1.3 * (hi_ - lo_), (1 if lab["va"] == "bottom" else -1)
+        half = 0.0065 * (cx.hi - cx.lo) * len(lab["n"])
+        moved = True
+        while moved:
+            moved = False
+            for o in placed:
+                if (o["group"] == lab["group"] and o["va"] == lab["va"] and abs(o["x"] - lab["x"]) < half + o["half"]
+                        and abs(o["y"] - lab["y"]) < 0.99 * th):
+                    lab["y"] = o["y"] + sgn * th
+                    moved = True
+        lab["half"] = half
+        lab["pad"] = lab["y"] + sgn * th
+        placed.append(lab)
+    labs_ = [{k: v for k, v in d.items() if k != "half"} for d in placed]
     order = list(tracks)
     C = pd.concat(covs)
     C["group"] = pd.Categorical(C.group, categories=order)

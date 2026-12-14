@@ -28,6 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from plotnine import element_text, labs, scale_fill_manual, theme
+from plotnine.composition import Stack
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tracks as T  # noqa: E402
@@ -167,10 +168,10 @@ def atlas_figure(name, gene, gtf, fractions, classes, lr_label, sr_label, title,
     def build():
         pa = letter(T.structure_panel(ex, show, colors, cx, PUB, labels=lab) + labs(subtitle=title), "a")
         pb = letter(T.lr_panel(reads, tm, colors, cx, PUB, n_max=60, ylab=lr_label), "b")
-        pc = letter(T.sr_panel(tracks, cx, PUB, ylab=sr_label, xlab=xl, label=T.alt_junctions(ex, show)), "c")
+        pc = letter(T.sr_panel(tracks, cx, PUB, ylab=sr_label, xlab=xl, label=T.alt_junctions(ex, show), panel_h=h / 3 - 0.5), "c")
         pd_ = letter(T.fraction_panel(f, show, colors, PUB, labels=lab) + scale_fill_manual(values=SRC3)
                      + theme(axis_text_x=element_text(size=6.5, angle=30, ha="right")), "d")
-        return pa / pb / pc / pd_
+        return Stack([Stack([pa, pb]), pc, pd_])
     save(build, f, name, WIDTH, h)
 
 
@@ -310,10 +311,10 @@ def samecell(gene, name, extract=False):
                     + labs(subtitle=f"{gene}, mouse cortex nuclei (B6J): isoforms with at least 5% of the gene"), "a")
         pb = letter(T.lr_panel(reads, tm, colors, cx, PUB, n_max=35, ylab="ONT molecules"), "b")
         pc = letter(T.sr_panel(tracks, cx, PUB, min_frac=0.1, min_count=3, ylab="Parse short reads", xlab=xl,
-                               label=T.alt_junctions(ex, show)), "c")
+                               label=T.alt_junctions(ex, show), panel_h=10.5 / 3 - 0.5), "c")
         pd_ = letter(T.fraction_panel(f, show, colors, PUB, labels=lab) + scale_fill_manual(values=src)
                      + theme(axis_text_x=element_text(size=6.5, angle=30, ha="right")), "d")
-        return pa / pb / pc / pd_
+        return Stack([Stack([pa, pb]), pc, pd_])
     save(build, f, name, WIDTH, 10.5)
 
 
